@@ -1,0 +1,59 @@
+.passkey-session {
+    margin-inline: auto;
+    padding-inline: var(--space-6);
+    padding-block: var(--space-8) var(--nav-clearance);
+    max-inline-size: var(--page-column);
+    min-block-size: 100svh;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: var(--space-3);
+    text-align: start;
+    font: var(--text-body-weight) var(--text-body-size) / var(--text-body-leading) var(--font-sans);
+}
+
+.passkey-session h1 {
+    font: var(--text-title-lg-weight) var(--text-title-lg-size) / var(--text-title-lg-leading) var(--font-display);
+    letter-spacing: var(--text-title-lg-tracking);
+}
+
+.passkey-session bdi {
+    overflow-wrap: anywhere;
+    font-weight: var(--text-body-strong-weight);
+}
+
+.passkey-session p {
+    color: var(--text-muted);
+}
+
+.passkey-session p[data-error] {
+    color: var(--danger);
+}
+
+.passkey-session .btn-primary {
+    inline-size: 100%;
+    min-block-size: var(--field-height);
+    border-radius: var(--radius-md);
+    margin-block-start: var(--space-3);
+}
+
+.passkey-session button[hidden] {
+    display: none;
+}
+
+.passkey-session button:disabled {
+    opacity: var(--opacity-disabled);
+}
+
+@media (min-width: 48rem) {
+    .passkey-session {
+        padding-inline: var(--space-8);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .passkey-session .btn-primary {
+        transition: none;
+        transform: none;
+    }
+}

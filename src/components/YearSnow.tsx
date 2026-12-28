@@ -4,9 +4,6 @@ import { snowScene, SNOW_W } from '../utils/yearSnow';
 import { SNOW_SETTLED, snowArt } from '../utils/yearSnowArt';
 import type { YearReview } from '../utils/yearReview';
 
-/** Frames a second: pixel art reads as itself at a film's pace, and it halves the work. */
-const FPS = 24;
-
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -45,7 +42,6 @@ const YearSnow: React.FC<{ review: YearReview; christmas: boolean; label: string
             frame = requestAnimationFrame(tick);
             // A long gap is the tab coming back, not time the scene has missed.
             const step = last ? now - last : 0;
-            if (step && step < 1000 / FPS - 2) return;
             last = now;
             clock.current += Math.min(step, 100);
             paint();

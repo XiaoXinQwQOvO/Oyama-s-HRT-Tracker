@@ -307,7 +307,13 @@ async function activeHold(env: Env, key: string) {
 
 async function recordHold(env: Env, key: string, now: number, blockedCount: number) {
     await env.DB.prepare(
-        `INSERT INTO hrt_holds
+        env.DB.dialect === 'mysql'
+            ? `INSERT INTO hrt_holds
+                 (username_key, hold_until, blocked_count, first_blocked_at, last_blocked_at)
+               VALUES (?1, ?2, ?3, ?4, ?4)
+               ON DUPLICATE KEY UPDATE hold_until = ?2,
+                 blocked_count = GREATEST(blocked_count + 1, ?3), last_blocked_at = ?4`
+            : `INSERT INTO hrt_holds
             (username_key, hold_until, blocked_count, first_blocked_at, last_blocked_at)
          VALUES (?1, ?2, ?3, ?4, ?4)
          ON CONFLICT(username_key) DO UPDATE SET

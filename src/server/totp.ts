@@ -140,7 +140,9 @@ export async function verifyAndConsumeBackupCode(
     const normalized = code.trim().replace(/[-\s]/g, '').toLowerCase();
     const hash = await hmacSha256Hex(jwtSecret, normalized);
     const res = await env.DB.prepare(
-        `UPDATE backup_codes SET used_at = ?
+        env.DB.dialect === 'mysql'
+            ? 'UPDATE backup_codes SET used_at = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL LIMIT 1'
+            : `UPDATE backup_codes SET used_at = ?
      WHERE id = (SELECT id FROM backup_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL LIMIT 1)`,
     )
         .bind(Math.floor(Date.now() / 1000), userId, hash)

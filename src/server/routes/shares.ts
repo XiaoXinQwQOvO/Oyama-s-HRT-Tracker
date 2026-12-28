@@ -21,6 +21,20 @@ import { assertStorageBudget } from '../storageBudget';
 import { b64urlEncode } from '../webauthn';
 
 import type { RequestContext } from '../worker';
+import type { Database, Statement } from '../database';
+
+async function trimExpiredShares(db: Database, userId: string, now: number) {
+    const expired = `SELECT id FROM dosage_shares
+        WHERE user_id = ? AND expires_at IS NOT NULL AND expires_at <= ?
+        ORDER BY expires_at DESC, id DESC`;
+    // 先用带 LIMIT 的派生表选出待删除的记录，避免直接从删除目标表中查询。
+    const sql = db.dialect === 'mysql'
+        ? `DELETE s FROM dosage_shares s JOIN (
+               ${expired} LIMIT 18446744073709551615 OFFSET ?
+           ) expired ON expired.id = s.id`
+        : `DELETE FROM dosage_shares WHERE id IN (${expired} LIMIT -1 OFFSET ?)`;
+    await db.prepare(sql).bind(userId, now, MAX_EXPIRED_SHARE_TOMBSTONES_PER_USER).run();
+}
 
 export async function handleSharesRoute(
     ctx: RequestContext,
@@ -126,15 +140,7 @@ export async function handleSharesRoute(
         // one themselves. The sweep is global; the per-user tombstone trim
         // below still is not, since its cap is per user by design.
         await sweepExpiredShares(env);
-        await env.DB.prepare(
-            `DELETE FROM dosage_shares WHERE id IN (
-              SELECT id FROM dosage_shares
-              WHERE user_id = ? AND expires_at IS NOT NULL AND expires_at <= ?
-              ORDER BY expires_at DESC LIMIT -1 OFFSET ?
-            )`,
-        )
-            .bind(userId, nowSeconds, MAX_EXPIRED_SHARE_TOMBSTONES_PER_USER)
-            .run();
+        await trimExpiredShares(env.DB, userId, nowSeconds);
         const activeShareCount = await env.DB.prepare(
             'SELECT COUNT(*) AS count FROM dosage_shares WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?)',
         )
@@ -226,7 +232,7 @@ export async function handleSharesRoute(
         }
         const nowSeconds = Math.floor(Date.now() / 1000);
         const seenIds = new Set<string>();
-        const statements: D1PreparedStatement[] = [];
+        const statements: Statement[] = [];
         for (const update of body.updates) {
             if (
                 !isJsonObject(update) ||
@@ -308,7 +314,7 @@ export async function handleSharesRoute(
                 401,
             );
         }
-        const statements: D1PreparedStatement[] = [];
+        const statements: Statement[] = [];
         for (const entry of body.keys) {
             const wrapped = isJsonObject(entry) ? sanitizeWrappedShareKey(entry.wrappedKey) : null;
             if (!wrapped || typeof entry.id !== 'string' || entry.id.length < 1 || entry.id.length > 64) {
@@ -333,15 +339,7 @@ export async function handleSharesRoute(
         )
             .bind(userId, nowSeconds)
             .run();
-        await env.DB.prepare(
-            `DELETE FROM dosage_shares WHERE id IN (
-              SELECT id FROM dosage_shares
-              WHERE user_id = ? AND expires_at IS NOT NULL AND expires_at <= ?
-              ORDER BY expires_at DESC LIMIT -1 OFFSET ?
-            )`,
-        )
-            .bind(userId, nowSeconds, MAX_EXPIRED_SHARE_TOMBSTONES_PER_USER)
-            .run();
+        await trimExpiredShares(env.DB, userId, nowSeconds);
         const rows = await env.DB.prepare(
             'SELECT id, password_hash, expires_at, is_live, share_mode, created_at, updated_at, encrypted, key_wrapped FROM dosage_shares WHERE user_id = ? ORDER BY created_at DESC',
         )

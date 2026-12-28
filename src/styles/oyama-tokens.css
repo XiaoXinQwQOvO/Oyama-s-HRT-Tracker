@@ -4,6 +4,8 @@
    system in motion.css is built from. */
 
 :root {
+    color-scheme: light;
+    --system-bar: #ffffff;
     --bg: oklch(100% 0 0);
     --bg-subtle: oklch(98.7% 0.002 89);
     --surface: oklch(100% 0 0);
@@ -297,6 +299,8 @@
 }
 
 .dark {
+    color-scheme: dark;
+    --system-bar: #181714;
     --bg: oklch(20.5% 0.006 90);
     --bg-subtle: oklch(16.5% 0.005 90);
     --surface: oklch(25% 0.007 88);

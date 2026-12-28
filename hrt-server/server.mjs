@@ -826,7 +826,7 @@ export function createHrtServer({
     return server;
 }
 
-function readServiceToken(path) {
+export function readServiceToken(path) {
     const info = statSync(path);
     if ((info.mode & 0o077) !== 0) {
         throw new Error('the service token file must be mode 0600');

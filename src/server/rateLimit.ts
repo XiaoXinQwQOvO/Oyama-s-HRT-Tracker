@@ -49,7 +49,7 @@ export async function checkRateLimit(env: Env, key: string, perMinute: number): 
     const limiter = bindingName ? (env[bindingName] as RateLimit | undefined) : undefined;
     if (!limiter) {
         const what = bindingName ?? `no class for ${perMinute}/min`;
-        if (!missingLimiterReported.has(what)) {
+        if (env.DB.dialect !== 'mysql' && !missingLimiterReported.has(what)) {
             missingLimiterReported.add(what);
             console.error(`Rate limiting binding missing (${what}); using a per-isolate memory limiter.`);
         }

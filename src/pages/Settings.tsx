@@ -14,7 +14,7 @@ import Tabs, { useSwitchAnimation } from '../components/Tabs';
 import { fill } from '../utils/regimenText';
 import { formatRange } from '../utils/targetRange';
 import type { TargetRanges } from '../utils/targetRange';
-import { voteStatusAt } from '../shared/communityVote';
+import DonationSupport from '../components/DonationSupport';
 import { navDepth, pushNavEntry, readNavEntry, replaceNavEntry, stepBack, TAB_RESELECT } from '../hooks/navHistory';
 
 interface SettingsProps {
@@ -33,7 +33,6 @@ interface SettingsProps {
     onShowIntro: () => void;
     onNavigateToCredits: () => void;
     onNavigateToUpdates: () => void;
-    onNavigateToCommunity: () => void;
     weight: number;
     birthYear: number | null;
     ageBeta: boolean;
@@ -175,7 +174,6 @@ const Settings: React.FC<SettingsProps> = ({
     onShowIntro,
     onNavigateToCredits,
     onNavigateToUpdates,
-    onNavigateToCommunity,
     weight,
     birthYear,
     ageBeta,
@@ -217,9 +215,6 @@ const Settings: React.FC<SettingsProps> = ({
     const christmas = useChristmas();
     const [cat, setCat] = useState<SettingsCat>(_savedCat);
     const [mobileView, setMobileView] = useState<MobileView>(mobileViewFromHistory);
-    // A hint, not a countdown: the row is read when Settings opens. The page
-    // behind it always has the live status.
-    const [voteClosed] = useState(() => voteStatusAt(Math.floor(Date.now() / 1000)) === 'closed');
 
     const selectCat = (c: SettingsCat) => {
         _savedCat = c;
@@ -311,16 +306,7 @@ const Settings: React.FC<SettingsProps> = ({
     // (Supplies) read as a row that had come loose from the rest.
     const renderGeneral = () => (
         <div className="space-y-8">
-            {/* The funding vote and, once it closes, the addresses. Kept at
-                the top because the About tab was too easy to miss. */}
-            <SectionHeading title={t('settings.section.support')} />
-            <div className={section}>
-                <NavRow
-                    label={t('settings.support.title')}
-                    value={t(voteClosed ? 'settings.support.value_closed' : 'settings.support.value_open')}
-                    onClick={() => navTo(onNavigateToCommunity, 'general')}
-                />
-            </div>
+            <DonationSupport />
 
             {/* What the model is fed. */}
             <SectionHeading title={t('settings.section.model')} />

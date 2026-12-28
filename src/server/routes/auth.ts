@@ -25,6 +25,7 @@ import { getClientIP, MAX_JSON_BODY_BYTES, readSmallJsonBody } from '../requestI
 import { sha256Hex } from '../workerUtil';
 
 import type { RequestContext } from '../worker';
+import { MYSQL_BACKOFF } from '../database';
 
 export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): Promise<Response | null> {
     const { request, env, url, corsHeaders, withSecurityHeaders, jsonError } = ctx;
@@ -54,7 +55,11 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
         // case-variant registrations cannot both pass a SELECT.
         const hashedPassword = await bcrypt.hash(password, 10);
         const id = crypto.randomUUID();
-        const inserted = await env.DB.prepare(
+        const inserted = env.DB.dialect === 'mysql'
+            ? await env.DB.prepare('INSERT IGNORE INTO users (id, username, password_hash) VALUES (?, ?, ?)')
+                .bind(id, username, hashedPassword)
+                .run()
+            : await env.DB.prepare(
             `INSERT INTO users (id, username, password_hash)
                      SELECT ?, ?, ?
                      WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(username) = lower(?))`,
@@ -180,7 +185,10 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
         const recordMiss = async () => {
             if (!isAdminName && !user) return;
             await env.DB.prepare(
-                `INSERT INTO login_backoff (account, failed_attempts, locked_until) VALUES (?, 1, NULL)
+                env.DB.dialect === 'mysql'
+                    ? `INSERT INTO login_backoff (account, failed_attempts, locked_until) VALUES (?, 1, NULL)
+                       ON DUPLICATE KEY UPDATE ${MYSQL_BACKOFF}`
+                    : `INSERT INTO login_backoff (account, failed_attempts, locked_until) VALUES (?, 1, NULL)
                          ON CONFLICT(account) DO UPDATE SET
                             failed_attempts = failed_attempts + 1,
                             locked_until = CASE
@@ -198,7 +206,9 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
 
         if (isAdminName && timingSafeEqual(password, adminP!)) {
             await env.DB.prepare(
-                "INSERT OR IGNORE INTO users (id, username, password_hash) VALUES ('admin', 'Admin', 'env_managed')",
+                env.DB.dialect === 'mysql'
+                    ? "INSERT IGNORE INTO users (id, username, password_hash) VALUES ('admin', 'Admin', 'env_managed')"
+                    : "INSERT OR IGNORE INTO users (id, username, password_hash) VALUES ('admin', 'Admin', 'env_managed')",
             ).run();
             // The admin used to be the one token without a session row, which
             // meant logout and revocation could not touch it until its 1-day
@@ -391,11 +401,12 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
         if (!parsedOptionsBody.ok && parsedOptionsBody.tooLarge) {
             return jsonError('TOO_LARGE', 'Request body is too large', 413);
         }
-        const { username } = (parsedOptionsBody.ok ? parsedOptionsBody.value : {}) as any;
+        const input = (parsedOptionsBody.ok ? parsedOptionsBody.value : {}) as { username?: unknown };
+        const username = typeof input?.username === 'string' ? input.username.trim() : '';
         // The per-IP bucket slows broad scanning; this one stops a single
         // name from being probed at the full global budget.
-        if (typeof username === 'string' && username.trim()) {
-            if (!(await checkRateLimit(env, `passkey-options-user:${username.trim().toLowerCase()}`, 10))) {
+        if (username) {
+            if (!(await checkRateLimit(env, `passkey-options-user:${username.toLowerCase()}`, 10))) {
                 return jsonError('RATE_LIMITED', 'Too many requests', 429, { 'Retry-After': '60' });
             }
         }
@@ -406,7 +417,7 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
         let challengeUserId: string | null = null;
         if (username) {
             const userRow = (await env.DB.prepare('SELECT id FROM users WHERE username = ?')
-                .bind(String(username).trim())
+                .bind(username)
                 .first()) as any;
             if (userRow) {
                 challengeUserId = userRow.id;
@@ -419,12 +430,16 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
 
         await storeWebAuthnChallenge(env, challenge, 'passkey-auth', challengeUserId);
 
-        const challengeToken = await new SignJWT({ challenge, purpose: 'passkey-auth', origin })
+        // 指定用户名时，挑战只允许该账户使用。留空时由认证器选择账户。
+        const challengeToken = await new SignJWT({
+            challenge, purpose: 'passkey-auth', origin,
+            named: Boolean(username),
+        })
             .setProtectedHeader({ alg: 'HS256' })
             .setExpirationTime('5m')
             .sign(secret);
         return withSecurityHeaders(
-            new Response(JSON.stringify({ challengeToken, challenge, credentialIds }), {
+            new Response(JSON.stringify({ challengeToken, challenge, rpId: new URL(origin).hostname, credentialIds }), {
                 status: 200,
                 headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             }),
@@ -469,9 +484,14 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
         if (challengePayload.purpose !== 'passkey-auth') {
             return jsonError('INVALID_REQUEST', 'Invalid challenge purpose', 400);
         }
-        const passkeyRow = (await env.DB.prepare('SELECT * FROM passkeys WHERE credential_id = ?')
-            .bind(credential.id as string)
-            .first()) as any;
+        // 账户 ID 只保存在服务端的挑战记录中，不写入公开的挑战令牌。
+        const lookup = challengePayload.named
+            ? env.DB.prepare(
+                  'SELECT * FROM passkeys WHERE credential_id = ? AND user_id = ' +
+                      '(SELECT user_id FROM webauthn_challenges WHERE challenge_hash = ?)',
+              ).bind(credential.id, await sha256Hex(challengePayload.challenge))
+            : env.DB.prepare('SELECT * FROM passkeys WHERE credential_id = ?').bind(credential.id);
+        const passkeyRow = (await lookup.first()) as any;
         if (!passkeyRow) return jsonError('INVALID_CREDENTIALS', 'Passkey not found', 401);
 
         const userRow = (await env.DB.prepare('SELECT * FROM users WHERE id = ?')

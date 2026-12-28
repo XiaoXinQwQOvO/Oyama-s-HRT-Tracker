@@ -57,7 +57,7 @@ export function useNotice({ active }: { active: boolean }) {
         try {
             applyNotice(await noticeService.getStored(token));
         } catch {
-            showDialog('alert', 'Could not load the notice.');
+            showDialog('alert', '无法加载公告。');
         } finally {
             setNoticeLoading(false);
         }
@@ -81,13 +81,13 @@ export function useNotice({ active }: { active: boolean }) {
         if (!token) return;
         const body = noticeBody.trim();
         if (!body) {
-            showDialog('alert', 'Every language without its own wording reads the default, so it cannot be empty.');
+            showDialog('alert', '请填写默认公告。未单独设置内容的语言将使用默认公告。');
             return;
         }
         const startsAt = fromLocalInput(noticeStart);
         const expiresAt = fromLocalInput(noticeEnd);
         if (startsAt != null && expiresAt != null && expiresAt <= startsAt) {
-            showDialog('alert', 'The end time must be later than the start time.');
+            showDialog('alert', '结束时间必须晚于开始时间。');
             return;
         }
         setNoticeSaving(true);
@@ -97,10 +97,10 @@ export function useNotice({ active }: { active: boolean }) {
             );
             showDialog(
                 'alert',
-                'Notice published. It appears immediately on new visits and within ten minutes in open tabs. Users who dismissed the previous notice will see this one.',
+                '公告已发布。新打开的页面会立即更新，已打开的页面会在 10 分钟内更新。关闭过上一条公告的用户也会看到本次公告。',
             );
         } catch (e: unknown) {
-            showDialog('alert', errorMessage(e) || 'Could not publish the notice.');
+            showDialog('alert', errorMessage(e) || '公告发布失败。');
         } finally {
             setNoticeSaving(false);
         }
@@ -110,14 +110,14 @@ export function useNotice({ active }: { active: boolean }) {
         if (!token) return;
         showDialog(
             'confirm',
-            'Remove the banner for all users?',
+            '确定要撤下全站公告吗？',
             async () => {
                 try {
                     await noticeService.clear(token);
                     applyNotice(null);
                     setNoticeLang('default');
                 } catch {
-                    showDialog('alert', 'The notice could not be removed.');
+                    showDialog('alert', '公告撤下失败。');
                 }
             },
             { danger: true },
@@ -129,14 +129,14 @@ export function useNotice({ active }: { active: boolean }) {
     const noticePreview = noticeLang === 'default' ? noticeBody : noticeI18n[noticeLang]?.trim() || noticeBody;
 
     const noticeWindowLabel = (): string => {
-        if (!notice) return 'Not showing';
+        if (!notice) return '未发布';
         const now = Math.floor(Date.now() / 1000);
         if (notice.startsAt != null && now < notice.startsAt)
-            return `Starts ${formatWhen(toLocalInput(notice.startsAt))}`;
+            return `开始时间 ${formatWhen(toLocalInput(notice.startsAt))}`;
         if (notice.expiresAt != null && now >= notice.expiresAt)
-            return `Ended ${formatWhen(toLocalInput(notice.expiresAt))}`;
-        if (notice.expiresAt != null) return `Showing until ${formatWhen(toLocalInput(notice.expiresAt))}`;
-        return 'Showing now';
+            return `已于 ${formatWhen(toLocalInput(notice.expiresAt))} 结束`;
+        if (notice.expiresAt != null) return `展示至 ${formatWhen(toLocalInput(notice.expiresAt))}`;
+        return '展示中';
     };
 
     return {
@@ -197,7 +197,7 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
         const value = which === 'start' ? noticeStart : noticeEnd;
         const set = which === 'start' ? setNoticeStart : setNoticeEnd;
         const open = pickerOpen === which;
-        const label = which === 'start' ? 'Starts' : 'Ends';
+        const label = which === 'start' ? '开始时间' : '结束时间';
         return (
             <div>
                 <button
@@ -209,7 +209,7 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
                     <span className={`text-sm ${on}`}>{label}</span>
                     <span className={`flex items-center gap-1.5 text-sm ${muted}`}>
                         <span className="tabular-nums">
-                            {value ? formatWhen(value) : which === 'start' ? 'Right away' : 'When taken down'}
+                            {value ? formatWhen(value) : which === 'start' ? '立即展示' : '手动撤下'}
                         </span>
                         <SelectChevron open={open} />
                     </span>
@@ -233,7 +233,7 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
                             }}
                             className={dangerTextBtn}
                         >
-                            {which === 'start' ? 'Start right away' : 'No end'}
+                            {which === 'start' ? '立即展示' : '不设结束时间'}
                         </button>
                     </div>
                 )}
@@ -243,10 +243,10 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
 
     return (
         <div>
-            <p className={`text-xs ${muted} mb-4`}>One banner at the top of the app, for everyone, signed in or not</p>
+            <p className={`text-xs ${muted} mb-4`}>公告显示在网站顶部，未登录的访客也能看到。</p>
 
             <CustomSelect
-                label="Wording for"
+                label="公告语言"
                 value={noticeLang}
                 onChange={v => setNoticeLang(v as 'default' | Lang)}
                 options={NOTICE_LANGS.map(({ id, label }) => ({
@@ -254,16 +254,16 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
                     label,
                     description:
                         id === 'default'
-                            ? 'For every language without its own'
+                            ? '用于所有未单独设置内容的语言'
                             : noticeTextFor(id).trim()
-                              ? 'Own wording'
-                              : 'Reads the default',
+                              ? '已单独设置'
+                              : '使用默认公告',
                 }))}
             />
 
             <div className="mt-4">
                 <label className="field-label mb-2" htmlFor="notice-text">
-                    {noticeLang === 'default' ? 'Text' : 'Text, empty to use the default'}
+                    {noticeLang === 'default' ? '公告内容' : '公告内容（留空使用默认公告）'}
                 </label>
                 <textarea
                     id="notice-text"
@@ -274,18 +274,18 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
                     className="input-base resize-y"
                 />
                 <p className="field-hint tabular-nums">
-                    {noticeTextFor(noticeLang).length} of 2000, links starting https:// can be tapped
+                    {noticeTextFor(noticeLang).length} / 2000，以 https:// 开头的链接可以点击
                 </p>
             </div>
 
             <div className={`mt-2 ${settingsSection}`}>
                 <div className={rowBase}>
-                    <span className={`text-sm ${on}`}>Tone</span>
+                    <span className={`text-sm ${on}`}>公告类型</span>
                     <Segmented
-                        aria-label="Tone"
+                        aria-label="公告类型"
                         options={[
-                            { id: 'info', label: 'Info' },
-                            { id: 'warn', label: 'Warning' },
+                            { id: 'info', label: '通知' },
+                            { id: 'warn', label: '警告' },
                         ]}
                         value={noticeLevel}
                         onChange={v => setNoticeLevel(v as NoticeLevel)}
@@ -297,7 +297,7 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
 
             {noticePreview.trim() && (
                 <div className="mt-4">
-                    <p className="field-label mb-2">Preview</p>
+                    <p className="field-label mb-2">预览</p>
                     <p
                         className={`flex items-start gap-1.5 text-xs whitespace-pre-wrap break-words ${
                             noticeLevel === 'warn' ? 'text-[var(--warning)]' : 'text-[var(--accent-ink)]'
@@ -319,7 +319,7 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
                 <span className={`text-xs ${muted} tabular-nums`}>{noticeWindowLabel()}</span>
                 <div className="ml-auto flex items-center gap-2">
                     <button onClick={clearNotice} disabled={!notice} className={dangerTextBtn}>
-                        Take down
+                        撤下
                     </button>
                     <button
                         onClick={saveNotice}
@@ -327,7 +327,7 @@ export const NoticePanel: FC<{ state: NoticeState }> = ({ state }) => {
                         className="btn-primary disabled:opacity-45 disabled:pointer-events-none"
                     >
                         <BusyLabel busy={noticeSaving} size={16}>
-                            {notice ? 'Update' : 'Publish'}
+                            {notice ? '更新' : '发布'}
                         </BusyLabel>
                     </button>
                 </div>

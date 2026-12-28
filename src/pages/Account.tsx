@@ -41,7 +41,8 @@ import {
     deriveAndCacheCloudKey,
 } from '../utils/cloudBackup';
 import { useDialog } from '../contexts/DialogContext';
-import { authService, serializeAssertionCredential, b64url2ab, sessionIdFromToken } from '../services/auth';
+import { canUsePasskeys, getPasskey } from '../services/passkeys';
+import { authService, sessionIdFromToken } from '../services/auth';
 import { hrtService } from '../services/hrt';
 import { apiEndpoint, apiErrorCode } from '../services/apiClient';
 import PasswordPrompt from '../components/PasswordPrompt';
@@ -82,7 +83,7 @@ interface AccountProps {
     lastSyncedAt: number | null;
     /** Signed out, and sent here by a feature that needs an account: the form
      *  says which, and why, above itself. */
-    signInReason?: 'share' | 'vote';
+    signInReason?: 'share';
     /** Only the sign-in form, without the page around it or signing up. */
     signInOnly?: boolean;
     /** Back to Settings, which the account is a page of. */
@@ -637,7 +638,7 @@ const Account: React.FC<AccountProps> = ({
         // onClick this would receive the click event, and a key derived from
         // that stringified object encrypts uploads no other device can read.
         const verified = typeof verifiedPassword === 'string' ? verifiedPassword : undefined;
-        if (!window.PublicKeyCredential) {
+        if (!canUsePasskeys()) {
             setAuthError(t('auth.passkey_unsupported'));
             return;
         }
@@ -645,20 +646,8 @@ const Account: React.FC<AccountProps> = ({
         setAuthError(null);
         try {
             const opts = await authService.passkeyAuthOptions(username || undefined);
-            const credential = (await navigator.credentials.get({
-                publicKey: {
-                    rpId: window.location.hostname,
-                    challenge: b64url2ab(opts.challenge),
-                    allowCredentials: opts.credentialIds.map(id => ({
-                        type: 'public-key' as const,
-                        id: b64url2ab(id),
-                    })),
-                    timeout: 60000,
-                    userVerification: 'required',
-                },
-            })) as PublicKeyCredential | null;
-            if (!credential) return;
-            const assertion = serializeAssertionCredential(credential);
+            const assertion = await getPasskey(opts);
+            if (!assertion) return;
             try {
                 const result = await authService.passkeyAuthVerify(opts.challengeToken, assertion);
                 await loginWithToken(result, verified);
@@ -1369,9 +1358,6 @@ const Account: React.FC<AccountProps> = ({
                                 </p>
                             );
                         })()}
-                    {signInReason === 'vote' && (
-                        <p className="mb-5 text-sm leading-relaxed text-[var(--text)]">{t('vote.signin.reason')}</p>
-                    )}
                     {!signInOnly && (
                         <>
                             {/* What an account is for, before the form asks for one.
@@ -1555,14 +1541,12 @@ const Account: React.FC<AccountProps> = ({
                                         </button>
                                     ) : (
                                         <>
-                                            {twoFAMethod === 'passkey' &&
-                                                typeof window !== 'undefined' &&
-                                                !window.PublicKeyCredential && (
+                                            {twoFAMethod === 'passkey' && !canUsePasskeys() && (
                                                     <p className="text-xs text-[var(--danger)] text-center">
                                                         {t('auth.passkey_unsupported')}
                                                     </p>
                                                 )}
-                                            {typeof window !== 'undefined' && !!window.PublicKeyCredential && (
+                                            {canUsePasskeys() && (
                                                 <>
                                                     {twoFAMethod !== 'passkey' && (
                                                         <div className="flex items-center gap-2">
@@ -1599,7 +1583,7 @@ const Account: React.FC<AccountProps> = ({
                                 </div>
                             )}
                             {!needsTOTP && authSubmit}
-                            {isLogin && !needsTOTP && typeof window !== 'undefined' && !!window.PublicKeyCredential && (
+                            {isLogin && !needsTOTP && canUsePasskeys() && (
                                 // The second way in, under the first, as the journal
                                 // has it: the plain button beside the filled one,
                                 // with no "or" rule between them.

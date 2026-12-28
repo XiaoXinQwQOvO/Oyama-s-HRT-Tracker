@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import type { ElementType } from 'react';
-import { House, Log, Labs, Gear, Shield, Users } from '../components/icons';
-import { voteStatusAt } from '../shared/communityVote';
+import { House, Log, Labs, Gear, Shield } from '../components/icons';
 import { runViewMove, type ViewMove } from '../motion/viewMove';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
@@ -46,7 +45,6 @@ export type ViewKey =
     | 'settings-import'
     | 'settings-credits'
     | 'settings-updates'
-    | 'settings-community'
     | 'settings-disclaimer'
     | 'settings-hrt-guide'
     | 'settings-opsec'
@@ -85,7 +83,6 @@ const VIEW_TAB: Partial<Record<ViewKey, ViewKey>> = {
     'settings-model': 'settings',
     'settings-credits': 'settings',
     'settings-updates': 'settings',
-    'settings-community': 'settings',
     'settings-disclaimer': 'settings',
     'settings-milk-tea': 'settings',
     'settings-cat-states': 'settings',
@@ -172,7 +169,6 @@ const VIEW_ORDER: ViewKey[] = [
     'settings-pk-viz',
     'settings-credits',
     'settings-updates',
-    'settings-community',
     'settings-disclaimer',
     'settings-milk-tea',
     'settings-cat-states',
@@ -184,12 +180,11 @@ type Direction = 'forward' | 'backward';
 const directionOf = (from: ViewKey, to: ViewKey): Direction =>
     VIEW_ORDER.indexOf(to) >= VIEW_ORDER.indexOf(from) ? 'forward' : 'backward';
 
-/** A sidebar destination. The badge is the quiet dot that marks an open vote. */
+/** A sidebar destination. */
 interface NavItem {
     id: string;
     label: string;
     icon: ElementType;
-    badge?: boolean;
 }
 
 export const useAppNavigation = (user: any) => {
@@ -200,18 +195,9 @@ export const useAppNavigation = (user: any) => {
     const [transitionDirection, setTransitionDirection] = useState<Direction>('forward');
     // How the view on screen arrived, for browsers that animate it themselves
     // only on the page's side (see motion/viewMove.ts).
-    const [move, setMove] = useState<ViewMove>('fade');
+    const [move, setMove] = useState<ViewMove>('none');
     // Set while a page from ALSO_UNDER is open under the other tab.
     const [openedUnder, setOpenedUnder] = useState<ViewKey | null>(null);
-    // Whether the funding vote still has an open door in the sidebar. It
-    // closes on its own at the deadline, without waiting for a reload.
-    const [voteOpen, setVoteOpen] = useState(() => voteStatusAt(Math.floor(Date.now() / 1000)) !== 'closed');
-    useEffect(() => {
-        const id = window.setInterval(() => {
-            setVoteOpen(voteStatusAt(Math.floor(Date.now() / 1000)) !== 'closed');
-        }, 60_000);
-        return () => window.clearInterval(id);
-    }, []);
     const mainScrollRef = useRef<HTMLDivElement>(null);
     // The view on screen, for the history listener, which outlives renders.
     const viewRef = useRef<ViewKey>('home');
@@ -315,9 +301,8 @@ export const useAppNavigation = (user: any) => {
      * TAB_RESELECT any level the page keeps of its own.
      */
     const handleTabSelect = (tab: ViewKey) => {
-        // A menu switches at once: no cross-fade, nothing slides.
         if (tab !== viewRef.current) {
-            jump(tab, directionOf(viewRef.current, tab), 'none');
+            jump(tab, directionOf(viewRef.current, tab));
             return;
         }
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -413,12 +398,6 @@ export const useAppNavigation = (user: any) => {
         { id: 'lab', label: t('nav.lab'), icon: Labs },
         { id: 'settings', label: t('nav.settings'), icon: Gear },
     ];
-
-    // The funding vote is a page of Settings, but while ballots are open it
-    // gets a door of its own. The dot goes when the box closes with it.
-    if (voteOpen) {
-        navItems.push({ id: 'settings-community', label: t('settings.community'), icon: Users, badge: true });
-    }
 
     if (user?.isAdmin) {
         navItems.push({ id: 'admin', label: t('nav.admin'), icon: Shield });

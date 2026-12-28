@@ -29,7 +29,6 @@ import {
     MAX_WRAPPED_SHARE_KEY_BYTES,
     shareOriginFor,
 } from './shareConstants';
-import { ensureCommunityVoteSchema, handleCommunityVoteMe, handleCommunityVoteSubmit } from './communityVoteServer';
 import { logDeletion } from './userHelpers';
 import { handlePublicRoutes } from './routes/public';
 import { handleSessionsRoute } from './routes/sessions';
@@ -104,7 +103,7 @@ function withSecurityHeaders(response: Response): Response {
 export interface RequestContext {
     request: Request;
     env: Env;
-    ctx: ExecutionContext;
+    ctx: Pick<ExecutionContext, 'waitUntil'>;
     url: URL;
     jwtSecret: string;
     corsHeaders: Record<string, string>;
@@ -118,7 +117,7 @@ export interface RequestContext {
 export function createRequestContext(
     request: Request,
     env: Env,
-    execCtx: ExecutionContext,
+    execCtx: RequestContext['ctx'],
     jwtSecret: string,
     corsHeaders: Record<string, string>,
     privateCacheHeaders: Record<string, string>,
@@ -159,6 +158,7 @@ export type ApiErrorCode =
     | 'INVALID_REQUEST'
     | 'NO_SNAPSHOT'
     | 'INVALID_CREDENTIALS'
+    | 'INVALID_DONATION_ADDRESS'
     | 'TWO_FACTOR_REQUIRED'
     | 'TWO_FACTOR_INVALID'
     | 'SESSION_INVALID'
@@ -266,8 +266,8 @@ function getValidatedJWTSecret(env: Env): string {
 // CREATE TABLE IF NOT EXISTS / ALTER TABLE mirror of it that ran lazily on
 // every cold isolate, which left three sources of truth that had already
 // drifted from one another (rate_limits and users.totp_last_step existed only
-// here). `wrangler d1 migrations apply` is now the one thing that touches DDL;
-// the Docker entrypoint runs it on start.
+// here). Cloudflare 版本使用 `wrangler d1 migrations apply` 初始化数据库。
+// MySQL 部署时单独导入 mysql/schema.sql。
 
 // --- Sessions ---
 // Revoke sessions left idle beyond this window (seconds). Shorter than the
@@ -338,7 +338,7 @@ import { MAX_NOTICE_BODY, NOTICE_COLUMNS, NOTICE_LANGS, type SiteNoticeRow, seri
  */
 
 export default {
-    async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    async fetch(request: Request, env: Env, ctx: RequestContext['ctx']): Promise<Response> {
         const url = new URL(request.url);
 
         // 1. Static Assets (Non-API)
@@ -628,44 +628,6 @@ export default {
                 // must not reach account, sharing or HRT-management routes.
                 if (payload.hrt === true && !url.pathname.startsWith('/api/tool/v1/')) {
                     return jsonError('FORBIDDEN', 'This token is limited to tool operations', 403);
-                }
-
-                // --- community funding vote (same session auth) ---
-                if (url.pathname === '/api/vote/me' && request.method === 'GET') {
-                    if (!(await checkRateLimit(env, `vote:me:${userId}`, 60))) {
-                        return jsonError('RATE_LIMITED', 'Too many requests. Please try again later.', 429, {
-                            'Retry-After': '60',
-                        });
-                    }
-                    const result = await handleCommunityVoteMe(env, userId);
-                    return withSecurityHeaders(
-                        new Response(JSON.stringify(result.body), {
-                            status: result.status,
-                            headers: {
-                                ...corsHeaders,
-                                'Content-Type': 'application/json',
-                                'Cache-Control': 'no-store',
-                            },
-                        }),
-                    );
-                }
-                if (url.pathname === '/api/vote' && request.method === 'POST') {
-                    if (!(await checkRateLimit(env, `vote:submit:${userId}`, 10))) {
-                        return jsonError('RATE_LIMITED', 'Too many requests. Please try again later.', 429, {
-                            'Retry-After': '60',
-                        });
-                    }
-                    const result = await handleCommunityVoteSubmit(request, env, userId);
-                    return withSecurityHeaders(
-                        new Response(JSON.stringify(result.body), {
-                            status: result.status,
-                            headers: {
-                                ...corsHeaders,
-                                'Content-Type': 'application/json',
-                                'Cache-Control': 'no-store',
-                            },
-                        }),
-                    );
                 }
 
                 // --- hrt pairing web UI (same session auth) ---
@@ -962,7 +924,7 @@ export default {
      * — which meant it ran only when traffic happened to land on that handler,
      * and did a write on somebody's read.
      */
-    async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    async scheduled(controller: Pick<ScheduledController, 'cron'>, env: Env, ctx: RequestContext['ctx']): Promise<void> {
         // Dose reminders have a trigger of their own, far more often than this.
         if (controller.cron === REMINDER_CRON) {
             ctx.waitUntil(sendDueReminders(env).catch(e => console.error('Failed to send reminders:', e)));

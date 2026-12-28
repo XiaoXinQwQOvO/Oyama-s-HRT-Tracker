@@ -17,7 +17,7 @@ export const UserProfile: FC<{ user: AdminUser; state: UsersState }> = ({ user, 
                 }}
             >
                 <label className="field-label" htmlFor={`name-${user.id}`}>
-                    Username
+                    用户名
                 </label>
                 <input
                     id={`name-${user.id}`}
@@ -35,14 +35,14 @@ export const UserProfile: FC<{ user: AdminUser; state: UsersState }> = ({ user, 
                         disabled={!newUsername.trim() || newUsername.trim() === user.username}
                         className="btn-primary"
                     >
-                        Save username
+                        保存用户名
                     </button>
                 </div>
             </form>
             <div className={`${rowBase} min-h-12 py-3`}>
-                <span className={`text-sm ${on}`}>Picture</span>
+                <span className={`text-sm ${on}`}>头像</span>
                 <button onClick={() => handleResetAvatar(user)} className={dangerTextBtn}>
-                    <ImageOff size={16} strokeWidth={1.75} /> Remove
+                    <ImageOff size={16} strokeWidth={1.75} /> 移除
                 </button>
             </div>
         </div>

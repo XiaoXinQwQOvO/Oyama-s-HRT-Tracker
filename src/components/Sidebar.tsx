@@ -6,8 +6,6 @@ interface NavItem {
     id: string;
     label: string;
     icon: React.ElementType; // Changed from ReactElement to ElementType
-    /** A small accent dot for a page with something to do. */
-    badge?: boolean;
 }
 
 interface SidebarProps {
@@ -120,12 +118,6 @@ const Sidebar: React.FC<SidebarProps> = ({ navItems, currentView, onViewChange }
                                             size={22}
                                             className={isActive ? 'text-[var(--accent-ink)]' : ''}
                                             strokeWidth={isActive ? 2 : 1.75}
-                                        />
-                                    )}
-                                    {item.badge && (
-                                        <span
-                                            aria-hidden="true"
-                                            className="absolute end-0.5 top-0.5 size-1.5 rounded-full bg-[var(--accent)]"
                                         />
                                     )}
                                 </span>

@@ -8,28 +8,23 @@ set -eu
 # Checks files relative to the repository root, one level above scripts/.
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
-MODE=vps
+MODE=binary
 JSON=0
 FAILS=0
 WARNINGS=0
 CHECKS_FILE=
 CHECK_PORT_ARG=
-CHECK_PORT=8787
-PORT_CHECKED=0
-PROJECT_NAME=oyama-hrt
-CONTAINER_NAME=hrt-tracker
 
 usage() {
     cat <<'EOF'
-Usage: ./scripts/Dependency-Detection.sh [--vps | --docker | --all] [--port N] [--json]
+Usage: ./scripts/Dependency-Detection.sh [--binary | --vps] [--port N] [--json]
 
 Modes:
-  --vps       Check a native Node + systemd deployment (default)
-  --docker    Check a Docker Compose deployment
-  --all       Run both check sets
+  --vps       Check a native Node + systemd deployment
+  --binary    Linux x64 单文件部署（默认）
 
 Options:
-  --port N    Host port to check (default: HRT_PORT from .env, else 8787)
+  --port N    Host port to check (default: PORT from .env, else 8787)
   --json      Print one JSON object instead of the human-readable report
   -h, --help  Show this help
 
@@ -307,35 +302,11 @@ check_vps_tools() {
     fi
 }
 
-container_is_ours() {
-    if command -v docker >/dev/null 2>&1 && docker inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-        project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$CONTAINER_NAME" 2>/dev/null || true)
-        if [ "$project" = "$PROJECT_NAME" ]; then
-            return 0
-        fi
-    fi
-    return 1
-}
-
-container_publishes_port() {
-    port=$1
-    docker port "$CONTAINER_NAME" '8787/tcp' 2>/dev/null | grep -q ":$port\$"
-}
-
 check_port() {
-    if [ "$PORT_CHECKED" -eq 1 ]; then
-        return
-    fi
-    PORT_CHECKED=1
-
     port_status=0
     port_in_use "$CHECK_PORT" || port_status=$?
     if [ "$port_status" -eq 0 ]; then
-        if container_is_ours && container_publishes_port "$CHECK_PORT"; then
-            record "port $CHECK_PORT" ok 'used by the existing hrt-tracker container'
-        else
-            record "port $CHECK_PORT" fail 'already in use; stop the other service or choose another host port'
-        fi
+        record "port $CHECK_PORT" fail 'already in use'
     elif [ "$port_status" -eq 2 ]; then
         record "port $CHECK_PORT" warn 'neither ss nor netstat is available; cannot check the port'
     else
@@ -357,7 +328,7 @@ check_vps() {
     if command -v systemctl >/dev/null 2>&1 && [ "$(ps -p 1 -o comm= 2>/dev/null || true)" = 'systemd' ]; then
         record 'systemd' ok 'PID 1 is systemd'
     else
-        record 'systemd' fail 'systemd is not running; use the Docker path or a systemd host'
+        record 'systemd' fail 'systemd is not running; use --binary for standalone deployments'
     fi
 
     arch=$(uname -m 2>/dev/null || printf 'unknown')
@@ -430,84 +401,11 @@ check_vps() {
     check_port
 }
 
-check_docker() {
-    section 'Docker checks'
-
-    if ! command -v docker >/dev/null 2>&1; then
-        record 'Docker CLI' fail 'not found; install Docker Engine first'
-    else
-        if docker --version >/dev/null 2>&1; then
-            record 'Docker CLI' ok "$(docker --version 2>/dev/null)"
-        else
-            record 'Docker CLI' fail 'docker --version failed'
-        fi
-
-        if docker compose version >/dev/null 2>&1; then
-            record 'Docker Compose' ok "$(docker compose version 2>/dev/null)"
-        else
-            record 'Docker Compose' fail 'docker compose is unavailable; install the Compose v2 plugin'
-        fi
-
-        if docker info >/dev/null 2>&1; then
-            record 'Docker daemon' ok 'reachable'
-        else
-            record 'Docker daemon' fail 'not reachable; start Docker or fix access to /var/run/docker.sock'
-        fi
-
-        if docker inspect hrt-tracker >/dev/null 2>&1; then
-            project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' hrt-tracker 2>/dev/null || true)
-            if [ "$project" = 'oyama-hrt' ]; then
-                record 'container hrt-tracker' ok 'belongs to the oyama-hrt Compose project'
-            else
-                record 'container hrt-tracker' fail "already exists in Compose project '${project:-unknown}'; refusing to reuse it"
-            fi
-        else
-            record 'container hrt-tracker' ok 'no existing container with that name'
-        fi
-    fi
-
-    if [ -f .env ]; then
-        mode=$(file_mode .env)
-        if [ "$mode" = '600' ]; then
-            record '.env' ok 'mode 600'
-        else
-            record '.env' warn "mode $mode; run chmod 600 .env"
-        fi
-        secret=$(strip_quotes "$(env_value JWT_SECRET .env)")
-        if [ -n "$secret" ]; then
-            problem=$(secret_problem "$secret" || true)
-            if [ -n "$problem" ]; then
-                record '.env JWT_SECRET' fail "$problem; docker-install.sh will not rotate it automatically"
-            else
-                record '.env JWT_SECRET' ok 'set and meets the length/entropy floor'
-            fi
-        else
-            record '.env JWT_SECRET' warn 'empty; docker-install.sh will generate one'
-        fi
-    else
-        record '.env' warn 'not present yet; docker-install.sh will create it'
-    fi
-
-    if [ -d data ]; then
-        owner=$(file_owner data)
-        if [ "$owner" = '1000' ]; then
-            record 'data directory' ok './data is owned by uid 1000'
-        else
-            record 'data directory' warn "./data is owned by uid $owner; docker-install.sh will try to fix it"
-        fi
-    else
-        record 'data directory' info './data does not exist yet; docker-install.sh will create it'
-    fi
-
-    check_port
-}
-
 if [ "$#" -gt 0 ]; then
     while [ "$#" -gt 0 ]; do
         case $1 in
             --vps) MODE=vps ;;
-            --docker) MODE=docker ;;
-            --all) MODE=all ;;
+            --binary) MODE=binary ;;
             --port)
                 [ "$#" -ge 2 ] || { printf '--port requires a value\n' >&2; exit 2; }
                 CHECK_PORT_ARG=$2
@@ -531,10 +429,10 @@ fi
 CHECK_PORT=8787
 if [ -n "$CHECK_PORT_ARG" ]; then
     CHECK_PORT=$CHECK_PORT_ARG
-elif [ -n "${HRT_PORT:-}" ]; then
-    CHECK_PORT=$HRT_PORT
+elif [ -n "${PORT:-}" ]; then
+    CHECK_PORT=$PORT
 elif [ -f .env ]; then
-    configured_port=$(strip_quotes "$(env_value HRT_PORT .env)")
+    configured_port=$(strip_quotes "$(env_value PORT .env)")
     case $configured_port in
         ''|*[!0-9]*) ;;
         *) CHECK_PORT=$configured_port ;;
@@ -556,14 +454,13 @@ case $MODE in
         check_common
         check_vps
         ;;
-    docker)
-        check_common
-        check_docker
-        ;;
-    all)
-        check_common
-        check_vps
-        check_docker
+    binary)
+        check_release
+        case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) record 'architecture' ok 'Linux x64' ;;
+            *) record 'architecture' fail '需要 Linux x86_64' ;;
+        esac
+        check_port
         ;;
 esac
 

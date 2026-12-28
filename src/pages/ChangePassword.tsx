@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../contexts/LanguageContext';
 import { useDialog } from '../contexts/DialogContext';
 import { apiErrorCode } from '../services/apiClient';
+import { canUsePasskeys } from '../services/passkeys';
 import { authService } from '../services/auth';
 import { settingsMuted } from '../components/SettingsListItem';
 import { newPasswordLevel } from '../shared/passwordStrength';
@@ -41,7 +42,7 @@ const ChangePassword: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 if (cancelled) return;
                 setStepUp(Boolean(status.totp || status.passkey || (status.backupCodes ?? 0) > 0));
                 setHasTotp(Boolean(status.totp));
-                setHasPasskey(Boolean(status.passkey) && typeof window !== 'undefined' && !!window.PublicKeyCredential);
+                setHasPasskey(Boolean(status.passkey) && canUsePasskeys());
             })
             .catch(() => undefined);
         return () => {

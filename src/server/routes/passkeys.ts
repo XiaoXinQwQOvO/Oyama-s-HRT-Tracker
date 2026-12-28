@@ -8,6 +8,7 @@ import { checkStepUp } from '../stepUp';
 import { consumeWebAuthnChallenge, storeWebAuthnChallenge } from '../webauthnChallenges';
 import {
     allowedPasskeyOrigins,
+    matchesPasskeyOrigin,
     b64urlDecode,
     b64urlEncode,
     decodeCBOR,
@@ -122,7 +123,7 @@ export async function handlePasskeysRoute(
             .setExpirationTime('5m')
             .sign(new TextEncoder().encode(jwtSecret));
         return withSecurityHeaders(
-            new Response(JSON.stringify({ challengeToken, challenge, credentialIds }), {
+            new Response(JSON.stringify({ challengeToken, challenge, rpId: new URL(origin).hostname, credentialIds }), {
                 status: 200,
                 headers: { ...corsHeaders, ...privateCacheHeaders, 'Content-Type': 'application/json' },
             }),
@@ -170,7 +171,7 @@ export async function handlePasskeysRoute(
         if (receivedChallenge !== (challengePayload.challenge as string).replace(/=/g, '')) {
             return jsonError('INVALID_REQUEST', 'Challenge mismatch', 400);
         }
-        if (clientData.origin !== expectedOrigin) return jsonError('INVALID_REQUEST', 'Origin mismatch', 400);
+        if (!matchesPasskeyOrigin(clientData.origin, expectedOrigin)) return jsonError('INVALID_REQUEST', 'Origin mismatch', 400);
 
         const attObj = decodeCBOR(b64urlDecode(credential.response.attestationObject));
         const authData = attObj['authData'] as Uint8Array;

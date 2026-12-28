@@ -1,12 +1,6 @@
 import { flushSync } from 'react-dom';
 
-/**
- * How one view gives way to the next (motion.css, "pages"): `push` into a
- * page from the one above it and `pop` back up animate. `fade` (across, to a
- * sibling page or another tab's page) and `none` (a tab chosen from a menu)
- * just show the new page: nothing was entered or left, and a cross-fade
- * between two pages reads as a flash.
- */
+/** push / pop 使用页面快照，fade 只让新标签页入场，none 留给首次加载和系统返回手势。 */
 export type ViewMove = 'push' | 'pop' | 'fade' | 'none';
 
 type ViewTransitionDocument = Document & {

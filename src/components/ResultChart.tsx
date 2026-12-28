@@ -34,6 +34,19 @@ import type { TargetBand } from '../utils/targetRange';
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 
+// 时间序列已按时间排列。拖动时直接定位窗口边缘，避免每次从头扫描所有记录。
+function timeBoundary(data: { t: number }[], time: number, afterEqual: boolean) {
+    let lo = 0;
+    let hi = data.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const t = data[mid].t;
+        if (t < time || (afterEqual && t === time)) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
 type RangeKey = '7d' | '30d' | 'all';
 
 // Pick a "nice" rounding step (1/2/5 × 10^n) near the requested magnitude.
@@ -138,7 +151,7 @@ const useEasedPair = (target: [number, number], instant: boolean): [number, numb
         [],
     );
 
-    return shown;
+    return instant ? target : shown;
 };
 
 /** Holds the outgoing label set on screen alongside the incoming one, so axis
@@ -541,10 +554,8 @@ const ResultChart = ({
         if (data.length === 0) return [];
         const lo0 = Math.min(t0, vt0),
             hi0 = Math.max(t1, vt1);
-        let lo = 0,
-            hi = data.length - 1;
-        while (lo < data.length - 1 && data[lo + 1].t < lo0) lo++;
-        while (hi > 0 && data[hi - 1].t > hi0) hi--;
+        let lo = Math.max(0, timeBoundary(data, lo0, false) - 1);
+        let hi = Math.min(data.length - 1, timeBoundary(data, hi0, true));
         // Keep a neighbour for the secondary curve on each side as well.
         while (lo > 0 && data[lo].primaryOnly) lo--;
         while (hi < data.length - 1 && data[hi].primaryOnly) hi++;
@@ -855,18 +866,10 @@ const ResultChart = ({
         }
         // The window as drawn, which mid-stretch is not yet the target.
         const time = vt0 + ((px - mL) / plotW) * (vt1 - vt0);
-        let best = 0,
-            bestDiff = Infinity;
-        for (let i = 0; i < data.length; i++) {
-            const diff = Math.abs(data[i].t - time);
-            // At a forward lab both limits share an x coordinate. Show the
-            // new fit from the lab time onward, the old one before it.
-            if (diff < bestDiff || (data[i].t === data[best].t && time >= data[i].t)) {
-                bestDiff = diff;
-                best = i;
-            }
-        }
-        setHover(best);
+        // 同一化验时点有两个样本，时点之前用旧拟合值，从时点起用新拟合值。
+        const right = timeBoundary(data, time, true);
+        const left = Math.max(0, right - 1);
+        setHover(right < data.length && data[right].t - time < time - data[left].t ? right : left);
     };
 
     const onPointerDown = (e: React.PointerEvent) => {

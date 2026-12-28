@@ -3,6 +3,7 @@ import { Alert, Clock, Eye, EyeOff, Busy, LockKeyhole } from '../components/icon
 import { DoseEvent, Ester, ExtraKey, getToE2Factor, isEstradiolEster, isTestosteroneEster, Route } from '../domain';
 import Doodle from '../components/Doodle';
 import ResultChart from '../components/ResultChart';
+import { useAppearance } from '../app/useAppearance';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getShareCopy } from '../i18n/share';
 import { LOCALE_MAP, formatWearDays } from '../utils/helpers';
@@ -32,6 +33,7 @@ type ShareState =
     | { kind: 'rateLimited'; retryAt: number };
 
 const PublicShare: React.FC<PublicShareProps> = ({ token, shareKey }) => {
+    const { isDarkMode } = useAppearance();
     const { lang, t } = useTranslation();
     const copy = getShareCopy(lang);
     const [state, setState] = useState<ShareState>({ kind: 'loading' });
@@ -352,7 +354,7 @@ const PublicShare: React.FC<PublicShareProps> = ({ token, shareKey }) => {
         );
     }
 
-    return <SharedRecord details={state.details} />;
+    return <SharedRecord details={state.details} isDarkMode={isDarkMode} />;
 };
 
 const PublicShell = ({ children }: { children: React.ReactNode }) => (
@@ -361,7 +363,7 @@ const PublicShell = ({ children }: { children: React.ReactNode }) => (
     </div>
 );
 
-const SharedRecord = ({ details }: { details: ShareDetails }) => {
+const SharedRecord = ({ details, isDarkMode }: { details: ShareDetails; isDarkMode: boolean }) => {
     const { lang, t } = useTranslation();
     const copy = getShareCopy(lang);
     const { snapshot } = details;
@@ -469,6 +471,7 @@ const SharedRecord = ({ details }: { details: ShareDetails }) => {
                     </div>
                     <ResultChart
                         sim={snapshot.simulation}
+                        isDarkMode={isDarkMode}
                         events={snapshot.events}
                         mode={snapshot.mode}
                         timeZone={timeZone}

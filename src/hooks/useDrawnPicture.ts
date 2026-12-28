@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { mobileTranslation } from '../i18n/mobile';
 
 /* A picture drawn on this device, redrawn as its choices change, then handed
    over: what the pages that save one share (pages/PicturePage.tsx,
@@ -9,6 +10,11 @@ function download(file: File) {
     const a = document.createElement('a');
     a.href = url;
     a.download = file.name;
+    if (import.meta.env.MODE === 'mobile') {
+        const t = mobileTranslation(document.documentElement.lang);
+        a.dataset.share = t('share');
+        a.dataset.save = t('save');
+    }
     // appendChild, not append(): the Worker types shadow the DOM one here.
     document.body.appendChild(a);
     a.click();

@@ -3,13 +3,13 @@
  * separate and prominent so they can be checked against the wallet, while the
  * middle is cut into short groups that wrap instead of breaking mid-group.
  */
-export interface GroupedMoneroAddress {
+export interface GroupedDonationAddress {
     lead: string;
     middle: string[];
     tail: string;
 }
 
-export const groupMoneroAddress = (address: string): GroupedMoneroAddress => {
+export const groupDonationAddress = (address: string): GroupedDonationAddress => {
     const clean = address.trim();
     if (clean.length <= 8) return { lead: clean, middle: [], tail: '' };
     return {
@@ -18,6 +18,3 @@ export const groupMoneroAddress = (address: string): GroupedMoneroAddress => {
         tail: clean.slice(-4),
     };
 };
-
-/** `monero:` makes a wallet that scans the code fill in the address itself. */
-export const moneroQrValue = (address: string): string => `monero:${address.trim()}`;

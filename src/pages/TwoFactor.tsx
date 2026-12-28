@@ -19,7 +19,8 @@ import {
 import { CopyTick } from '../components/Tick';
 import Tabs, { useSwitchAnimation } from '../components/Tabs';
 import { QRCodeSVG } from 'qrcode.react';
-import { authService, Passkey, serializeAttestationCredential, b64url2ab, type PasskeyStepUp } from '../services/auth';
+import { canUsePasskeys, createPasskey } from '../services/passkeys';
+import { authService, Passkey, type PasskeyStepUp } from '../services/auth';
 import { formatRelative } from '../utils/helpers';
 import { useTranslation } from '../contexts/LanguageContext';
 import { useDialog } from '../contexts/DialogContext';
@@ -146,7 +147,7 @@ const TwoFactorPage: React.FC<TwoFactorPageProps> = ({ token, enabled, onStatusC
     const [registerLoading, setRegisterLoading] = useState(false);
     const [deleteLoadingId, setDeleteLoadingId] = useState<string | null>(null);
     const [passkeySuccess, setPasskeySuccess] = useState(false);
-    const webauthnSupported = typeof window !== 'undefined' && !!window.PublicKeyCredential;
+    const webauthnSupported = canUsePasskeys();
 
     // Backup codes
     const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -403,34 +404,7 @@ const TwoFactorPage: React.FC<TwoFactorPageProps> = ({ token, enabled, onStatusC
         setPasskeySuccess(false);
         try {
             const opts = await authService.registerPasskeyOptions(token);
-            const credential = (await navigator.credentials.create({
-                publicKey: {
-                    // Use the server's values rather than locally invented ones.
-                    // `user.id` was a fixed 16 zero bytes for every account, and
-                    // an authenticator REPLACES a discoverable credential that
-                    // shares (rpId, userHandle) — so enrolling a second account
-                    // on the same device silently destroyed the first account's
-                    // passkey, while its row lived on server-side and kept
-                    // demanding a passkey the authenticator no longer held.
-                    rp: { id: opts.rp.id, name: opts.rp.name },
-                    user: {
-                        id: b64url2ab(opts.user.id),
-                        name: opts.user.name,
-                        displayName: opts.user.displayName,
-                    },
-                    challenge: b64url2ab(opts.challenge),
-                    // Server-advertised only: the worker verifies ES256 (COSE -7)
-                    // and nothing else, so offering RS256 just yielded a 400 for
-                    // any authenticator that picked it.
-                    pubKeyCredParams: opts.pubKeyCredParams,
-                    authenticatorSelection: opts.authenticatorSelection,
-                    timeout: opts.timeout ?? 60000,
-                    excludeCredentials: (opts.excludeCredentialIds ?? []).map((id: string) => ({
-                        type: 'public-key' as const,
-                        id: b64url2ab(id),
-                    })),
-                },
-            })) as PublicKeyCredential | null;
+            const credential = await createPasskey(opts);
             if (!credential) return;
             // The ceremony runs first so a mistyped password can be retried in
             // the modal without touching the authenticator again; the challenge
@@ -439,7 +413,7 @@ const TwoFactorPage: React.FC<TwoFactorPageProps> = ({ token, enabled, onStatusC
             setPwPrompt({
                 kind: 'register',
                 challengeToken: opts.challengeToken,
-                credential: serializeAttestationCredential(credential),
+                credential,
                 deviceName: detectDeviceName(),
             });
         } catch (e: any) {

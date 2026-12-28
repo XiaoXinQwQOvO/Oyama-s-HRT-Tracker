@@ -34,3 +34,4 @@ export interface HrtServerOptions {
 export function createHrtServer(options: HrtServerOptions): TlsServer;
 
 export function startFromEnv(env?: NodeJS.ProcessEnv): Promise<TlsServer | null>;
+export function readServiceToken(path: string): string;

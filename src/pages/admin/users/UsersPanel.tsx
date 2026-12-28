@@ -2,7 +2,7 @@ import type { CSSProperties, FC } from 'react';
 import { Alert, ChevronLeft, ChevronRight, Search } from '../../../components/icons';
 import { settingsSection, rowBleed } from '../../../components/SettingsListItem';
 import { SelectChevron } from '../../../components/CustomSelect';
-import { Avatar, BusyState, muted, on, plural, rowBase, textBtn, userMeta } from '../shared';
+import { Avatar, BusyState, muted, on, countLabel, rowBase, textBtn, userMeta } from '../shared';
 import type { UsersState } from './useUsers';
 import { UserDetail } from './UserDetail';
 
@@ -36,8 +36,8 @@ export const UsersPanel: FC<{ state: UsersState }> = ({ state }) => {
                     autoCorrect="off"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    placeholder={totalUsers > 0 ? `Search ${plural(totalUsers, 'account')}` : 'Search accounts'}
-                    aria-label="Search accounts"
+                    placeholder={totalUsers > 0 ? `搜索账户（共 ${countLabel(totalUsers, '个')}）` : '搜索账户'}
+                    aria-label="搜索账户"
                     className="input-base pl-6"
                 />
             </div>
@@ -50,7 +50,7 @@ export const UsersPanel: FC<{ state: UsersState }> = ({ state }) => {
                 </p>
             ) : users.length === 0 ? (
                 <p className={`text-sm ${muted} py-10 text-center`}>
-                    {searchDebounce ? `No accounts match ${searchDebounce}` : 'No accounts yet'}
+                    {searchDebounce ? `没有找到与“${searchDebounce}”匹配的账户` : '暂无账户'}
                 </p>
             ) : (
                 <div className={settingsSection}>
@@ -113,17 +113,17 @@ export const UsersPanel: FC<{ state: UsersState }> = ({ state }) => {
                         disabled={page <= 1}
                         className={`${textBtn} ${on} hover:bg-[var(--surface-hover)]`}
                     >
-                        <ChevronLeft size={18} className="rtl:-scale-x-100" /> Previous
+                        <ChevronLeft size={18} className="rtl:-scale-x-100" /> 上一页
                     </button>
                     <span className={`text-xs ${muted} tabular-nums`}>
-                        Page {page} of {totalPages}
+                        第 {page} 页，共 {totalPages} 页
                     </span>
                     <button
                         onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                         disabled={page >= totalPages}
                         className={`${textBtn} ${on} hover:bg-[var(--surface-hover)]`}
                     >
-                        Next <ChevronRight size={18} className="rtl:-scale-x-100" />
+                        下一页 <ChevronRight size={18} className="rtl:-scale-x-100" />
                     </button>
                 </div>
             )}

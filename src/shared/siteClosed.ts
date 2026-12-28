@@ -26,8 +26,6 @@ const OPEN_ROUTES: readonly [method: string, path: RegExp][] = [
     ['GET', /^\/api\/content(?:\/[^/]+)?$/],
     // Signing out also takes this device's dose reminders off the server.
     ['DELETE', /^\/api\/reminders$/],
-    // The payment processor reports donations already made.
-    ['POST', /^\/api\/donation\/webhook$/],
 ];
 
 export const isOpenWhileClosed = (method: string, pathname: string): boolean =>

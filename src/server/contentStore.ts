@@ -1,6 +1,7 @@
 import { selectBackupsToKeep } from '../shared/backupPolicy';
 import { assertStorageBudget } from './storageBudget';
 import type { Env } from './worker';
+import type { SqlClient } from './database';
 
 /**
  * Content-row storage shared by the website API and the tool API.
@@ -28,13 +29,13 @@ export async function listContent(env: Env, userId: string): Promise<ContentMeta
 }
 
 export async function latestContent(env: Env, userId: string): Promise<ContentRow | null> {
-    return (await env.DB.prepare('SELECT * FROM content WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
+    return (await env.DB.prepare('SELECT id, user_id, data, created_at FROM content WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
         .bind(userId)
         .first()) as ContentRow | null;
 }
 
 export async function getContent(env: Env, userId: string, id: string): Promise<ContentRow | null> {
-    return (await env.DB.prepare('SELECT * FROM content WHERE id = ? AND user_id = ?')
+    return (await env.DB.prepare('SELECT id, user_id, data, created_at FROM content WHERE id = ? AND user_id = ?')
         .bind(id, userId)
         .first()) as ContentRow | null;
 }
@@ -59,6 +60,22 @@ export async function storeContent(
     const id = crypto.randomUUID();
     const serialized = JSON.stringify(data);
     await assertStorageBudget(env, new TextEncoder().encode(serialized).byteLength);
+    if (env.DB.dialect === 'mysql') {
+        // 首次备份时还没有历史版本，因此锁定账号行，在同一事务中比较版本、写入和清理。
+        return env.DB.transaction(async tx => {
+            await tx.prepare('SELECT id FROM users WHERE id = ? FOR UPDATE').bind(userId).first();
+            if (expectedBase !== undefined) {
+                const latest = await tx.prepare(
+                    'SELECT id FROM content WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1',
+                ).bind(userId).first<{ id: string }>();
+                if ((latest?.id ?? '') !== expectedBase) return null;
+            }
+            await tx.prepare('INSERT INTO content (id, user_id, data) VALUES (?, ?, ?)')
+                .bind(id, userId, serialized)
+                .run();
+            return pruneRevisions(tx, userId, id);
+        });
+    }
     if (expectedBase !== undefined) {
         const inserted = await env.DB.prepare(
             `INSERT INTO content (id, user_id, data)
@@ -78,15 +95,19 @@ export async function storeContent(
             .bind(id, userId, serialized)
             .run();
     }
-    const revisions = await env.DB.prepare(
-        'SELECT id, created_at FROM content WHERE user_id = ? ORDER BY created_at DESC',
+    return pruneRevisions(env.DB, userId, id);
+}
+
+async function pruneRevisions(db: SqlClient, userId: string, id: string): Promise<string> {
+    const revisions = await db.prepare(
+        'SELECT id, created_at FROM content WHERE user_id = ? ORDER BY created_at DESC, rowid DESC',
     )
         .bind(userId)
         .all<{ id: string; created_at: number }>();
     const keep = selectBackupsToKeep(revisions.results, id);
     const stale = revisions.results.filter(r => !keep.has(r.id)).map(r => r.id);
     if (stale.length > 0) {
-        await env.DB.prepare(`DELETE FROM content WHERE user_id = ? AND id IN (${stale.map(() => '?').join(',')})`)
+        await db.prepare(`DELETE FROM content WHERE user_id = ? AND id IN (${stale.map(() => '?').join(',')})`)
             .bind(userId, ...stale)
             .run();
     }

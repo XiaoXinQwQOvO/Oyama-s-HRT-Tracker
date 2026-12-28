@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAppPreferences } from '../app/useAppPreferences';
+import { useAppearance } from '../app/useAppearance';
 import CustomSelect from '../components/CustomSelect';
 import { Busy, Cloud, CloudOff, Database, Lock, Logout } from '../components/icons';
 import PageHeader, { PAGE_COLUMN } from '../components/PageHeader';
@@ -28,6 +29,7 @@ const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /** What a share link shows while the site is closed. */
 export const ClosedShareNotice: React.FC = () => {
+    useAppearance();
     const { t } = useTranslation();
     return (
         <Frame>

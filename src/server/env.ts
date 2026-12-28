@@ -1,11 +1,17 @@
+import type { Database } from './database';
+
 export interface Env {
-    DB: D1Database;
-    ASSETS: Fetcher;
+    DB: Database;
+    ASSETS: { fetch(request: Request): Promise<Response> };
     JWT_SECRET: string;
     ADMIN_USERNAME?: string;
     ADMIN_PASSWORD?: string;
     PUBLIC_APP_ORIGIN?: string;
-    AVATAR_BUCKET: R2Bucket;
+    AVATAR_BUCKET: {
+        get(key: string): Promise<{ body: BodyInit; writeHttpMetadata(headers: Headers): void } | null>;
+        put(key: string, data: Uint8Array, options: { httpMetadata: { contentType: string } }): Promise<unknown>;
+        delete(key: string): Promise<void>;
+    };
     ENVIRONMENT?: string;
     HRT_RAW_ENABLED?: string;
     HRT_SERVICE_TOKEN?: string;
@@ -15,7 +21,6 @@ export interface Env {
     MAX_STORED_CONTENT_BYTES?: string;
     ENFORCE_ENCRYPTED_BACKUPS?: string;
     TRUSTED_IP_SOURCE?: string;
-    TROCADOR_WEBHOOK_KEY?: string;
     VAPID_PUBLIC_KEY?: string;
     VAPID_PRIVATE_KEY?: string;
     VAPID_SUBJECT?: string;

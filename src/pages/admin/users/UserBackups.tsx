@@ -9,7 +9,7 @@ export const UserBackups: FC<{ user: AdminUser; state: UsersState }> = ({ user, 
     const { backups, backupsLoading, handleDeleteBackup, handlePurgeBackups } = state;
 
     if (backupsLoading) return <BusyState />;
-    if (backups.length === 0) return <p className={`text-sm ${muted} py-4`}>No cloud backups</p>;
+    if (backups.length === 0) return <p className={`text-sm ${muted} py-4`}>暂无云备份</p>;
 
     return (
         <div>
@@ -24,9 +24,9 @@ export const UserBackups: FC<{ user: AdminUser; state: UsersState }> = ({ user, 
                             <button
                                 onClick={() => handleDeleteBackup(user, b.id)}
                                 className={dangerTextBtn}
-                                aria-label={`Delete the backup from ${formatWhen(toLocalInput(b.created_at))}`}
+                                aria-label={`删除 ${formatWhen(toLocalInput(b.created_at))} 的备份`}
                             >
-                                Delete
+                                删除
                             </button>
                         )}
                     </div>
@@ -34,11 +34,11 @@ export const UserBackups: FC<{ user: AdminUser; state: UsersState }> = ({ user, 
             </div>
             <div className="mt-3 flex items-center justify-between gap-3">
                 <span className={`text-xs ${muted} tabular-nums`}>
-                    {formatBytes(backups.reduce((s, b) => s + b.data_size, 0))} in all
+                    共 {formatBytes(backups.reduce((s, b) => s + b.data_size, 0))}
                 </span>
                 {!user.memorial && (
                     <button onClick={() => handlePurgeBackups(user)} className={dangerTextBtn}>
-                        Delete all
+                        全部删除
                     </button>
                 )}
             </div>

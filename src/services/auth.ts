@@ -1,3 +1,4 @@
+import { getPasskey, type Enrollment, type Assertion } from './passkeys';
 import { ApiError, apiFetch, apiErrorFrom } from './apiClient';
 
 export interface User {
@@ -74,28 +75,10 @@ export interface Passkey {
     created_at: number;
 }
 
-// Serialise an ArrayBuffer (or BufferSource) to base64url without padding
-function ab2b64url(buf: ArrayBuffer): string {
-    return btoa(String.fromCharCode(...new Uint8Array(buf)))
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=/g, '');
-}
-
 /** A passkey's answer to a step-up challenge, sent with a security change. */
 export interface PasskeyStepUp {
     challengeToken: string;
     credential: object;
-}
-
-// Decode a base64url string to an ArrayBuffer
-function b64url2ab(s: string): ArrayBuffer {
-    const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
-    const pad = (4 - (b64.length % 4)) % 4;
-    const binary = atob(b64 + '='.repeat(pad));
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes.buffer;
 }
 
 /**
@@ -117,36 +100,6 @@ export function sessionIdFromToken(token: string | null): string | null {
         return null;
     }
 }
-
-export function serializeAttestationCredential(credential: PublicKeyCredential): object {
-    const r = credential.response as AuthenticatorAttestationResponse;
-    return {
-        id: credential.id,
-        rawId: ab2b64url(credential.rawId),
-        response: {
-            clientDataJSON: ab2b64url(r.clientDataJSON),
-            attestationObject: ab2b64url(r.attestationObject),
-        },
-        type: credential.type,
-    };
-}
-
-export function serializeAssertionCredential(credential: PublicKeyCredential): object {
-    const r = credential.response as AuthenticatorAssertionResponse;
-    return {
-        id: credential.id,
-        rawId: ab2b64url(credential.rawId),
-        response: {
-            clientDataJSON: ab2b64url(r.clientDataJSON),
-            authenticatorData: ab2b64url(r.authenticatorData),
-            signature: ab2b64url(r.signature),
-            userHandle: r.userHandle ? ab2b64url(r.userHandle) : null,
-        },
-        type: credential.type,
-    };
-}
-
-export { b64url2ab };
 
 export const authService = {
     async login(username: string, password: string, totpCode?: string, backupCode?: string): Promise<AuthResponse> {
@@ -253,27 +206,16 @@ export const authService = {
             body: '{}',
         });
         if (!res.ok) throw await apiErrorFrom(res);
-        const opts = (await res.json()) as { challengeToken: string; challenge: string; credentialIds: string[] };
-        let credential: PublicKeyCredential | null;
+        const opts = (await res.json()) as Assertion & { challengeToken: string };
+        let credential: object | null;
         try {
-            credential = (await navigator.credentials.get({
-                publicKey: {
-                    rpId: window.location.hostname,
-                    challenge: b64url2ab(opts.challenge),
-                    allowCredentials: opts.credentialIds.map(id => ({
-                        type: 'public-key' as const,
-                        id: b64url2ab(id),
-                    })),
-                    timeout: 60000,
-                    userVerification: 'required',
-                },
-            })) as PublicKeyCredential | null;
+            credential = await getPasskey(opts);
         } catch (e: any) {
             if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return null;
             throw e;
         }
         if (!credential) return null;
-        return { challengeToken: opts.challengeToken, credential: serializeAssertionCredential(credential) };
+        return { challengeToken: opts.challengeToken, credential };
     },
 
     async deleteAccount(
@@ -428,7 +370,7 @@ export const authService = {
         return (await res.json()) as Passkey[];
     },
 
-    async registerPasskeyOptions(token: string): Promise<any> {
+    async registerPasskeyOptions(token: string): Promise<Enrollment & { challengeToken: string }> {
         const res = await apiFetch('/api/user/passkey/register-options', {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}` },
@@ -493,7 +435,7 @@ export const authService = {
 
     async passkeyAuthOptions(
         username?: string,
-    ): Promise<{ challengeToken: string; challenge: string; credentialIds: string[] }> {
+    ): Promise<Assertion & { challengeToken: string }> {
         const res = await apiFetch('/api/auth/passkey-options', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

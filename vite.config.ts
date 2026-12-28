@@ -22,6 +22,7 @@ export default defineConfig(() => {
         },
         build: {
             rollupOptions: {
+                input: { index: 'index.html', passkey: 'mobile-passkey.html' },
                 output: {
                     // The PWA precache matches the entry as assets/index-*.js.
                     // A lazy chunk whose module is named `index` would land in
@@ -78,7 +79,7 @@ export default defineConfig(() => {
                     // every route chunk during installation. Precache only the
                     // shell; lazy chunks and their CSS are cached after the
                     // user opens that page for the first time.
-                    globPatterns: ['*.{html,svg,ico}', 'assets/index-*.js', 'assets/index-*.css'],
+                    globPatterns: ['*.{html,svg,ico}', 'assets/{index,passkeys,passkey,appearance,mobile}-*.{js,css}'],
                     // The PNG icons and the web manifest come from
                     // includeAssets/VitePWA; matching them here too would list
                     // each one twice in sw.js.
@@ -89,7 +90,7 @@ export default defineConfig(() => {
                     cleanupOutdatedCaches: true,
                     // Shared pages require the network API and should always load the
                     // current application shell instead of an older precached shell.
-                    navigateFallbackDenylist: [/^\/share(?:\/|$)/, /^\/api(?:\/|$)/],
+                    navigateFallbackDenylist: [/^\/mobile-passkey\.html$/, /^\/share(?:\/|$)/, /^\/api(?:\/|$)/],
                     runtimeCaching: [
                         {
                             // Never cache API responses: they can contain

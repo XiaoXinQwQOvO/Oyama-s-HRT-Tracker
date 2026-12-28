@@ -1,6 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { Busy, ChevronRight } from '../../components/icons';
-import { apiEndpoint } from '../../services/apiClient';
+import { ApiError, apiEndpoint } from '../../services/apiClient';
 import type { AdminUser } from '../../services/admin';
 import { Lang } from '../../i18n/translations';
 
@@ -12,18 +12,43 @@ export const textBtn =
 export const dangerTextBtn =
     'shrink-0 inline-flex h-8 items-center gap-1 px-2.5 text-sm font-medium text-[var(--danger)] rounded-full hover:bg-[var(--surface-hover)] disabled:opacity-45 disabled:pointer-events-none';
 
-export const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : '');
+const adminErrors: Record<string, string> = {
+    ADMIN_REAUTH_REQUIRED: '请重新验证管理员密码。',
+    INVALID_CREDENTIALS: '管理员密码不正确。',
+    INVALID_RESPONSE: '管理员身份验证失败，请重试。',
+    NOT_CONFIGURED: '尚未配置管理员密码。',
+    FORBIDDEN: '没有权限执行此操作。',
+    UNAUTHORIZED: '登录已失效，请重新登录。',
+    RATE_LIMITED: '请求过于频繁，请稍后再试。',
+    TOO_LARGE: '提交的内容过长。',
+    ACCOUNT_MEMORIAL: '请先将纪念账户恢复为普通账户。',
+    NOT_FOUND: '找不到该用户。',
+    CONFLICT: '该用户名已被占用。',
+    MIGRATION_REQUIRED: '请先更新数据库中的纪念账户字段。',
+    INVALID_DONATION_ADDRESS: '请输入有效的 TRON（TRC20）收款地址。',
+};
 
-export function timeAgo(ts: number | null | undefined): string {
-    if (!ts) return 'never';
-    const diff = Math.floor(Date.now() / 1000) - ts;
-    if (diff < 60) return 'just now';
-    if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
-    if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
-    return Math.floor(diff / 86400) + 'd ago';
+export function errorMessage(error: unknown): string {
+    if (!(error instanceof ApiError)) return '';
+    if (error.code === 'INVALID_REQUEST') {
+        if (error.message === 'Invalid username format') return '用户名格式不正确或属于保留名称。';
+        if (error.message.startsWith('Password is too easy')) return '密码太容易猜到，请使用更长或更复杂的密码。';
+        if (error.message.startsWith('Password must be')) return '请检查密码长度，最多支持 72 个 UTF-8 字节。';
+        if (error.message.startsWith('Notice body')) return '每种语言的公告内容不能超过 2000 个字符。';
+    }
+    return adminErrors[error.code] ?? '';
 }
 
-export const plural = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+export function timeAgo(ts: number | null | undefined): string {
+    if (!ts) return '从未';
+    const diff = Math.floor(Date.now() / 1000) - ts;
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+    return Math.floor(diff / 86400) + ' 天前';
+}
+
+export const countLabel = (n: number, unit: string) => `${n.toLocaleString('zh-CN')} ${unit}`;
 
 // datetime-local <-> unix seconds. The strings speak the operator's local
 // time; everything stored and compared server-side is UTC seconds.
@@ -41,7 +66,7 @@ export const fromLocalInput = (value: string): number | null => {
 export const dateToLocalInput = (date: Date) =>
     new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 export const formatWhen = (value: string) =>
-    new Date(value).toLocaleString('en-US', {
+    new Date(value).toLocaleString('zh-CN', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
@@ -50,16 +75,16 @@ export const formatWhen = (value: string) =>
     });
 
 export const NOTICE_LANGS: { id: 'default' | Lang; label: string }[] = [
-    { id: 'default', label: 'Default' },
+    { id: 'default', label: '默认语言' },
     { id: 'zh', label: '简体中文' },
-    { id: 'zh-TW', label: '繁體中文' },
-    { id: 'yue', label: '粵語' },
-    { id: 'en', label: 'English' },
-    { id: 'ja', label: '日本語' },
-    { id: 'ko', label: '한국어' },
-    { id: 'tr', label: 'Türkçe' },
-    { id: 'ru', label: 'Русский' },
-    { id: 'uk', label: 'Українська' },
+    { id: 'zh-TW', label: '繁体中文' },
+    { id: 'yue', label: '粤语' },
+    { id: 'en', label: '英语' },
+    { id: 'ja', label: '日语' },
+    { id: 'ko', label: '韩语' },
+    { id: 'tr', label: '土耳其语' },
+    { id: 'ru', label: '俄语' },
+    { id: 'uk', label: '乌克兰语' },
 ];
 
 /** A user's picture, or their first two letters when they have none. */
@@ -133,12 +158,12 @@ export const has2FA = (u: AdminUser) => (u.has_totp ?? 0) > 0 || (u.passkey_coun
 
 export const userMeta = (u: AdminUser) =>
     [
-        u.memorial && 'memorial account',
-        (u.backup_count ?? 0) > 0 && `${plural(u.backup_count ?? 0, 'backup')}, last ${timeAgo(u.last_backup_at)}`,
-        has2FA(u) && 'two-step on',
+        u.memorial && '纪念账户',
+        (u.backup_count ?? 0) > 0 && `${countLabel(u.backup_count ?? 0, '份备份')}（${timeAgo(u.last_backup_at)}）`,
+        has2FA(u) && '已开启双重认证',
     ]
         .filter(Boolean)
-        .join(', ');
+        .join(' · ');
 
 // One layout on the page at a time: both at once (one hidden) gave every
 // field and fold two copies with the same id.

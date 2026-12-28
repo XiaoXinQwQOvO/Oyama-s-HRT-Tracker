@@ -90,7 +90,7 @@ jobs:
       # Desktop builds load the app from a custom protocol, so relative /api
       # URLs cannot reach the Worker. Forks set the VITE_API_ORIGIN repository
       # variable to their own origin.
-      VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://hrt.mahiro.uk' }}
+      VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://hrt.mtf.quest' }}
       RUST_TARGETS: ${{ matrix.rust-targets }}
       BUILD_ARGS: ${{ matrix.build-args }}
       BUNDLES: ${{ matrix.bundles }}

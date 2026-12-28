@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 interface AnimatedNumberProps {
     value: number;
@@ -10,14 +10,19 @@ interface AnimatedNumberProps {
 // 0 on mount, then glides between values on change. Renders the final value
 // immediately when the user prefers reduced motion.
 const AnimatedNumber: React.FC<AnimatedNumberProps> = ({ value, decimals = 1, duration = 550 }) => {
-    const [display, setDisplay] = useState(0);
+    const display = useRef<HTMLSpanElement>(null);
     const fromRef = useRef(0);
     const rafRef = useRef<number | null>(null);
 
     useEffect(() => {
+        const output = display.current!;
+        const draw = (n: number) => {
+            const text = n.toFixed(decimals);
+            if (output.textContent !== text) output.textContent = text;
+        };
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             fromRef.current = value;
-            setDisplay(value);
+            draw(value);
             return;
         }
         const from = fromRef.current;
@@ -27,16 +32,16 @@ const AnimatedNumber: React.FC<AnimatedNumberProps> = ({ value, decimals = 1, du
             const eased = 1 - Math.pow(1 - p, 3);
             const current = from + (value - from) * eased;
             fromRef.current = current;
-            setDisplay(current);
+            draw(current);
             if (p < 1) rafRef.current = requestAnimationFrame(tick);
         };
         rafRef.current = requestAnimationFrame(tick);
         return () => {
             if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
         };
-    }, [value, duration]);
+    }, [value, duration, decimals]);
 
-    return <>{display.toFixed(decimals)}</>;
+    return <span className="tabular-nums" ref={display} />;
 };
 
 export default AnimatedNumber;

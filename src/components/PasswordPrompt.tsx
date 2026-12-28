@@ -2,6 +2,7 @@ import { useState, useEffect, useId } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { PromptPlace, useInlineHost } from '../contexts/DialogContext';
 import { useEscape } from '../hooks/useEscape';
+import { canUsePasskeys } from '../services/passkeys';
 import { authService, type PasskeyStepUp } from '../services/auth';
 
 interface PasswordPromptProps {
@@ -78,7 +79,7 @@ const PasswordPrompt = ({
                 if (cancelled) return;
                 setFactors({
                     totp: Boolean(s.totp),
-                    passkey: Boolean(s.passkey) && typeof window !== 'undefined' && !!window.PublicKeyCredential,
+                    passkey: Boolean(s.passkey) && canUsePasskeys(),
                 });
                 setFactorsChecked(true);
             })

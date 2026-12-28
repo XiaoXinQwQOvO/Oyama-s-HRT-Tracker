@@ -5,6 +5,7 @@ import { Warning } from '../components/icons';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../contexts/LanguageContext';
 import { useDialog } from '../contexts/DialogContext';
+import { canUsePasskeys } from '../services/passkeys';
 import { authService } from '../services/auth';
 import { BusyLabel } from '../components/StableLabel';
 
@@ -36,7 +37,7 @@ const DeleteAccount: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             .then(s => {
                 setTwoFAEnabled(!!s.enabled);
                 setHasTotp(!!s.totp);
-                setHasPasskey(!!s.passkey && typeof window !== 'undefined' && !!window.PublicKeyCredential);
+                setHasPasskey(!!s.passkey && canUsePasskeys());
             })
             .catch(() => {});
     }, [token]);

@@ -24,18 +24,14 @@ function versionsIn(file: string, pattern: RegExp): string[] {
 }
 
 describe('Node security baseline', () => {
-    it('pins both Docker stages to the patched Node 22 release', () => {
-        const versions = versionsIn('Dockerfile', /^FROM node:(\d+\.\d+\.\d+)-bookworm-slim/gm);
-        expect(versions).toHaveLength(2);
-        for (const version of versions) {
-            expect(atLeastMinimum(version), `Dockerfile uses Node ${version}`).toBe(true);
-        }
+    it('Linux 单文件构建固定使用支持 SEA 虚拟文件系统的 Node 版本', () => {
+        const versions = versionsIn('.github/workflows/release.yml', /node-version:\s*['"]?(\d+\.\d+\.\d+)/g);
+        expect(versions.some(version => atLeastMinimum(version) && Number(version.split('.')[0]) >= 26)).toBe(true);
     });
 
     it('never drops the workflows below Node 22', () => {
         // `node-version: 22` resolves to the latest 22.x, which includes the
-        // October 2026 security release. An exact pin is preferable, but the
-        // shipped Docker runtime is the artifact that must never float.
+        // October 2026 security release.
         for (const file of ['.github/workflows/ci.yml', '.github/workflows/release.yml']) {
             const versions = versionsIn(file, /node-version:\s*['"]?([0-9.]+)['"]?/g);
             expect(versions.length, `${file} has no node-version`).toBeGreaterThan(0);

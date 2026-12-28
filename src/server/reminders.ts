@@ -208,7 +208,9 @@ export async function handleReminders(ctx: RequestContext): Promise<Response | n
         // old row would go on reminding it of a plan that is no longer there.
         env.DB.prepare('DELETE FROM reminder_devices WHERE endpoint = ? AND id != ?').bind(endpoint, id),
         env.DB.prepare(
-            `INSERT INTO reminder_devices (id, endpoint, times, next_at) VALUES (?, ?, ?, ?)
+            env.DB.dialect === 'mysql'
+                ? 'REPLACE INTO reminder_devices (id, endpoint, times, next_at) VALUES (?, ?, ?, ?)'
+                : `INSERT INTO reminder_devices (id, endpoint, times, next_at) VALUES (?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET endpoint = excluded.endpoint, times = excluded.times, next_at = excluded.next_at`,
         ).bind(id, endpoint, JSON.stringify(times), times[0]),
     ]);
@@ -246,7 +248,10 @@ export async function sendDueReminders(env: Env, now = nowSeconds()): Promise<vo
     if (!identity) {
         // Nothing can be sent, but a row still goes once its last time has passed.
         await env.DB.prepare(
-            `DELETE FROM reminder_devices
+            env.DB.dialect === 'mysql'
+                ? `DELETE FROM reminder_devices
+                   WHERE next_at <= ?1 AND COALESCE(JSON_EXTRACT(times, '$[last]'), 0) <= ?1`
+                : `DELETE FROM reminder_devices
              WHERE next_at <= ?1 AND COALESCE(json_extract(times, '$[#-1]'), 0) <= ?1`,
         )
             .bind(now)

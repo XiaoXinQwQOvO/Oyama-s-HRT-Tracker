@@ -14,7 +14,7 @@ export const UserPassword: FC<{ user: AdminUser; state: UsersState }> = ({ user,
             }}
         >
             <label className="field-label" htmlFor={`pw-${user.id}`}>
-                New password, at least 8 characters
+                新密码（至少 8 个字符）
             </label>
             <input
                 id={`pw-${user.id}`}
@@ -25,10 +25,10 @@ export const UserPassword: FC<{ user: AdminUser; state: UsersState }> = ({ user,
                 className="input-base"
                 autoFocus
             />
-            <p className="field-hint">Every place {user.username} is signed in is signed out</p>
+            <p className="field-hint">修改后，{user.username} 将在所有设备上退出登录。</p>
             <div className="flex justify-end">
                 <button type="submit" disabled={newPassword.length < 8} className="btn-primary">
-                    Change password
+                    修改密码
                 </button>
             </div>
         </form>

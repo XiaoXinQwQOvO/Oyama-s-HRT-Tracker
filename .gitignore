@@ -10,6 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+/release/hrt-tracker-linux-x64
+/release/*.apk
+/release/*.ipa
 *.tsbuildinfo
 src-tauri/target
 src-tauri/target/release
@@ -30,9 +33,10 @@ src-tauri/target/release
 .wrangler
 .dev.vars
 
-# Docker runtime configuration
+# 服务端运行配置
 .env
 .env.*
+!.env.example
 data/
 # Source data modules (e.g. the Credits developer list) are tracked.
 !src/data/

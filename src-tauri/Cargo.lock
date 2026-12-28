@@ -1261,6 +1261,7 @@ version = "1.6.0"
 dependencies = [
  "tauri",
  "tauri-build",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

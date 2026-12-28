@@ -4,20 +4,14 @@ import { SignJWT, jwtVerify } from 'jose';
 import { passwordCheckAllowed } from '../rateLimit';
 import { timingSafeEqual } from '../security';
 import { validateUsername, validatePassword, reservedForAdmin } from '../validation';
-import { ensureCommunityVoteSchema } from '../communityVoteServer';
-import { isMemorialAccount, logDeletion } from '../userHelpers';
+import { isMemorialAccount, logDeletion, renameUser } from '../userHelpers';
 import { readSmallJsonBody } from '../requestInput';
 import { LIVE_SESSION_SQL } from './sessions';
 import { MAX_NOTICE_BODY, NOTICE_COLUMNS, NOTICE_LANGS, type SiteNoticeRow, serializeNotice } from '../notice';
-import {
-    DONATION_COLUMNS,
-    type DonationRow,
-    ensureDonationSchema,
-    parseDonationDraft,
-    serializeDonation,
-} from '../donation';
+import { parseDonationDraft, readDonation, saveDonation } from '../donation';
 
 import type { RequestContext } from '../worker';
+import type { Statement } from '../database';
 
 export async function handleAdminRoute(ctx: RequestContext, payload: any): Promise<Response | null> {
     const { request, env, url, corsHeaders, privateCacheHeaders, withSecurityHeaders, jsonError } = ctx;
@@ -184,16 +178,20 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
         // revision bumps on every save and never resets, because clients key
         // their "dismissed" flag on it: correcting the wording should reach
         // everyone who had already dismissed the previous revision.
-        const saved = await env.DB.prepare(
-            `INSERT INTO site_notice (id, body, body_i18n, level, starts_at, expires_at, revision, updated_at)
-               VALUES (1, ?1, ?2, ?3, ?4, ?5, 1, unixepoch())
-               ON CONFLICT(id) DO UPDATE SET
-                 body = ?1, body_i18n = ?2, level = ?3, starts_at = ?4, expires_at = ?5,
-                 revision = site_notice.revision + 1, updated_at = unixepoch()
-               RETURNING ${NOTICE_COLUMNS}`,
-        )
-            .bind(text, i18nJson, level, startsAt, expiresAt)
-            .first<SiteNoticeRow>();
+        const mysql = env.DB.dialect === 'mysql';
+        const now = mysql ? 'UNIX_TIMESTAMP()' : 'unixepoch()';
+        const sql = `INSERT INTO site_notice (id, body, body_i18n, level, starts_at, expires_at, revision, updated_at)
+            VALUES (1, ?1, ?2, ?3, ?4, ?5, 1, ${now})
+            ${mysql ? 'ON DUPLICATE KEY UPDATE' : 'ON CONFLICT(id) DO UPDATE SET'}
+            body = ?1, body_i18n = ?2, level = ?3, starts_at = ?4, expires_at = ?5,
+            revision = site_notice.revision + 1, updated_at = ${now}`;
+        const values = [text, i18nJson, level, startsAt, expiresAt];
+        const saved = env.DB.dialect === 'mysql'
+            ? await env.DB.transaction(async tx => {
+                await tx.prepare(sql).bind(...values).run();
+                return tx.prepare(`SELECT ${NOTICE_COLUMNS} FROM site_notice WHERE id = 1`).first<SiteNoticeRow>();
+            })
+            : await env.DB.prepare(`${sql} RETURNING ${NOTICE_COLUMNS}`).bind(...values).first<SiteNoticeRow>();
 
         return withSecurityHeaders(
             new Response(JSON.stringify({ notice: saved ? serializeNotice(saved) : null }), {
@@ -208,7 +206,7 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
     if (url.pathname === '/api/admin/notice' && request.method === 'DELETE') {
         await env.DB.prepare(
             `UPDATE site_notice SET body = '', body_i18n = NULL, starts_at = NULL, expires_at = NULL,
-                 revision = revision + 1, updated_at = unixepoch() WHERE id = 1`,
+                 revision = revision + 1, updated_at = ${env.DB.dialect === 'mysql' ? 'UNIX_TIMESTAMP()' : 'unixepoch()'} WHERE id = 1`,
         ).run();
         return withSecurityHeaders(
             new Response(JSON.stringify({ message: 'Notice cleared' }), {
@@ -217,47 +215,28 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
             }),
         );
     }
-    // --- Donation addresses ---
-    // The page only reads these after the vote closes, but the editor shows
-    // whatever is stored so the operator can fill them in ahead of time.
-    if (url.pathname === '/api/admin/donation' && request.method === 'GET') {
-        await ensureDonationSchema(env);
-        const row = await env.DB.prepare(
-            `SELECT ${DONATION_COLUMNS} FROM donation_addresses WHERE id = 1`,
-        ).first<DonationRow>();
-        return withSecurityHeaders(
-            new Response(JSON.stringify({ donation: row ? serializeDonation(row) : null }), {
-                status: 200,
-                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            }),
-        );
-    }
 
-    if (url.pathname === '/api/admin/donation' && request.method === 'PUT') {
-        const parsedBody = await readSmallJsonBody(request);
-        if (!parsedBody.ok) {
-            return parsedBody.tooLarge
-                ? jsonError('TOO_LARGE', 'Request body is too large', 413)
-                : jsonError('INVALID_REQUEST', 'Invalid JSON body', 400);
+    if (url.pathname === '/api/admin/donation' && (request.method === 'GET' || request.method === 'PUT')) {
+        let donation;
+        if (request.method === 'PUT') {
+            const parsedBody = await readSmallJsonBody(request);
+            if (!parsedBody.ok) {
+                return parsedBody.tooLarge
+                    ? jsonError('TOO_LARGE', 'Request body is too large', 413)
+                    : jsonError('INVALID_REQUEST', 'Invalid JSON body', 400);
+            }
+            const address = parseDonationDraft(parsedBody.value);
+            if (address === null) {
+                return jsonError('INVALID_DONATION_ADDRESS', '请输入有效的 TRON（TRC20）收款地址。', 400);
+            }
+            donation = await saveDonation(env.DB, address);
+        } else {
+            donation = await readDonation(env.DB);
         }
-        const parsed = parseDonationDraft(parsedBody.value);
-        if ('error' in parsed) return jsonError('INVALID_REQUEST', parsed.error, 400);
-
-        await ensureDonationSchema(env);
-        const saved = await env.DB.prepare(
-            `INSERT INTO donation_addresses (id, monero_address, monero_payout_address, updated_at)
-               VALUES (1, ?1, ?2, unixepoch())
-               ON CONFLICT(id) DO UPDATE SET
-                 monero_address = ?1, monero_payout_address = ?2, updated_at = unixepoch()
-               RETURNING ${DONATION_COLUMNS}`,
-        )
-            .bind(parsed.value.monero, parsed.value.moneroPayout)
-            .first<DonationRow>();
-
         return withSecurityHeaders(
-            new Response(JSON.stringify({ donation: saved ? serializeDonation(saved) : null }), {
+            new Response(JSON.stringify({ donation }), {
                 status: 200,
-                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
             }),
         );
     }
@@ -272,7 +251,7 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
         const limitParam = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
         const limit = Number.isSafeInteger(limitParam) ? Math.min(100, Math.max(1, limitParam)) : 20;
         const offset = (page - 1) * limit;
-        const whereClause = query ? 'WHERE username LIKE ?' : '';
+        const whereClause = query ? 'WHERE LOWER(username) LIKE LOWER(?)' : '';
         const filterArgs = query ? [`%${query}%`] : [];
         const countResult = await env.DB.prepare(`SELECT COUNT(*) AS total FROM users ${whereClause}`)
             .bind(...filterArgs)
@@ -405,7 +384,9 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
             if (memorial) {
                 await env.DB.batch([
                     env.DB.prepare(
-                        'UPDATE users SET memorial_at = COALESCE(memorial_at, unixepoch()) WHERE id = ?',
+                        env.DB.dialect === 'mysql'
+                            ? 'UPDATE users SET memorial_at = COALESCE(memorial_at, UNIX_TIMESTAMP()) WHERE id = ?'
+                            : 'UPDATE users SET memorial_at = COALESCE(memorial_at, unixepoch()) WHERE id = ?',
                     ).bind(targetId),
                     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId),
                     env.DB.prepare('DELETE FROM f2f_cli_codes WHERE user_id = ?').bind(targetId),
@@ -553,16 +534,7 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
         const trimmed = username.trim();
         if (!validateUsername(trimmed)) return jsonError('INVALID_REQUEST', 'Invalid username format', 400);
         if (reservedForAdmin(env, trimmed)) return jsonError('CONFLICT', 'Username already taken', 409);
-        const renamed = await env.DB.prepare(
-            `UPDATE users SET username = ?
-                             WHERE id = ?
-                               AND NOT EXISTS (
-                                   SELECT 1 FROM users WHERE lower(username) = lower(?) AND id != ?
-                               )`,
-        )
-            .bind(trimmed, targetId, trimmed, targetId)
-            .run();
-        if (Number(renamed.meta?.changes ?? 0) === 0) return jsonError('CONFLICT', 'Username already taken', 409);
+        if (!(await renameUser(env, targetId, trimmed))) return jsonError('CONFLICT', 'Username already taken', 409);
         return withSecurityHeaders(
             new Response(JSON.stringify({ message: 'Username updated' }), {
                 status: 200,
@@ -671,7 +643,7 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
                   .first<{ n: number }>()
             : null;
 
-        const statements: D1PreparedStatement[] = [];
+        const statements: Statement[] = [];
         // totp_last_step goes with the secret: a stale high-water mark left
         // behind would reject the opening codes of whatever secret the user
         // enrols next, since consumeTOTP compares steps against it.
@@ -714,7 +686,6 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
             .bind(targetId)
             .first()) as any;
         const deletedAt = Math.floor(Date.now() / 1000);
-        await ensureCommunityVoteSchema(env);
         await env.DB.batch([
             env.DB.prepare('DELETE FROM dosage_shares WHERE user_id = ?').bind(targetId),
             env.DB.prepare('DELETE FROM content WHERE user_id = ?').bind(targetId),
@@ -722,7 +693,6 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
             env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(targetId),
             env.DB.prepare('DELETE FROM backup_codes WHERE user_id = ?').bind(targetId),
             env.DB.prepare('DELETE FROM f2f_cli_codes WHERE user_id = ?').bind(targetId),
-            env.DB.prepare('DELETE FROM community_vote_ballots WHERE user_id = ?').bind(targetId),
             env.DB.prepare('DELETE FROM hrt_devices WHERE user_id = ?').bind(targetId),
             env.DB.prepare('DELETE FROM hrt_trusted_ips WHERE user_id = ?').bind(targetId),
             env.DB.prepare('DELETE FROM hrt_pair_requests WHERE user_id = ?').bind(targetId),

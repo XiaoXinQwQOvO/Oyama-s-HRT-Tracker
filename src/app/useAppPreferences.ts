@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { AppTheme } from '../constants';
+import { useAppearance } from './useAppearance';
 import type { Lang } from '../i18n/translations';
 import type { PortablePreferences } from '../utils/backupBundle';
 import { DEFAULT_TARGET_RANGES, TARGET_STORAGE_KEY, readTargetRanges } from '../utils/targetRange';
@@ -63,42 +63,9 @@ export const useAppPreferences = (setLang: (lang: Lang) => void) => {
         localStorage.setItem('app-hide-site-label', String(hideSiteLabel));
     }, [hideSiteLabel]);
 
-    const [theme, setTheme] = useState<AppTheme>(() => {
-        const saved = localStorage.getItem('app-theme');
-        return (saved as AppTheme) || 'system';
-    });
-
-    // --- Theme Effect ---
+    const { theme, setTheme, isDarkMode } = useAppearance();
     useEffect(() => {
         localStorage.setItem('app-theme', theme);
-        const root = window.document.documentElement;
-
-        const applyTheme = (isDark: boolean) => {
-            root.classList.remove('light', 'dark');
-            root.classList.add(isDark ? 'dark' : 'light');
-            // The browser's own bar takes this colour: Android's status bar
-            // and toolbar, an installed app's title bar. index.html's white is
-            // right until the theme is applied (and for the shared view,
-            // which applies none), but it stayed white over a dark page.
-            // --bg of each theme, as hex because not every browser reads
-            // oklch() in this tag.
-            document
-                .querySelectorAll('meta[name="theme-color"]')
-                .forEach(meta => meta.setAttribute('content', isDark ? '#181714' : '#ffffff'));
-        };
-
-        // Mono renders as light with a grayscale filter (see html.mono in index.css)
-        root.classList.toggle('mono', theme === 'mono');
-
-        if (theme === 'system') {
-            const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-            applyTheme(mediaQuery.matches);
-            const handleChange = (e: MediaQueryListEvent) => applyTheme(e.matches);
-            mediaQuery.addEventListener('change', handleChange);
-            return () => mediaQuery.removeEventListener('change', handleChange);
-        } else {
-            applyTheme(theme === 'dark');
-        }
     }, [theme]);
 
     // Imported complete bundles carry only the confirmed preference keys. The
@@ -111,10 +78,6 @@ export const useAppPreferences = (setLang: (lang: Lang) => void) => {
         if (prefs['hrt-supply-lead-days'] !== undefined) setSupplyLeadDays(prefs['hrt-supply-lead-days']);
         if (prefs['hrt-target-ranges'] !== undefined) setTargetRanges(prefs['hrt-target-ranges']);
     };
-
-    // Same reading as the Overview's: an explicit dark theme, or the system's under "system".
-    const isDarkMode =
-        theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
     const languageOptions = useMemo(
         () => [

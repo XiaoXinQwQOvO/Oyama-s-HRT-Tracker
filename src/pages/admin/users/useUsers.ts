@@ -6,7 +6,7 @@ import { useSwitchAnimation } from '../../../components/Tabs';
 import { adminService, AdminUser, AdminUser2FA, TwoFactorScope } from '../../../services/admin';
 import type { BackupMeta } from '../../../services/cloud';
 import { TOOL_ORDER, UserTool } from '../types';
-import { errorMessage, plural } from '../shared';
+import { errorMessage, countLabel } from '../shared';
 
 const PAGE_SIZE = 20;
 
@@ -55,7 +55,7 @@ export function useUsers() {
             setUsers(data.users);
             setTotalUsers(data.total);
         } catch {
-            setError('Could not load users');
+            setError('无法加载用户列表。');
         } finally {
             setLoading(false);
         }
@@ -116,7 +116,7 @@ export function useUsers() {
         if (!token) return;
         showDialog(
             'confirm',
-            `Delete ${user.username} and everything they stored? This cannot be undone.`,
+            `确定要删除 ${user.username} 及其全部数据吗？此操作无法撤销。`,
             async () => {
                 try {
                     await adminService.deleteUser(token, user.id);
@@ -124,7 +124,7 @@ export function useUsers() {
                     setTotalUsers(n => Math.max(0, n - 1));
                     setOpenId(null);
                 } catch {
-                    showDialog('alert', 'Could not delete the user.');
+                    showDialog('alert', '删除用户失败。');
                 }
             },
             { danger: true },
@@ -136,17 +136,17 @@ export function useUsers() {
         showDialog(
             'confirm',
             memorial
-                ? `Keep ${user.username} as a memorial account? Every device signed in to it is signed out and nobody can sign in again. Backups and share links stay as they are, and you can undo this later.`
-                : `Make ${user.username} an ordinary account again? It can be signed in to with its password as before.`,
+                ? `确定将 ${user.username} 设为纪念账户吗？所有设备都将退出登录，账户将无法再次登录。备份和分享链接会保留，你可以随时恢复普通账户。`
+                : `确定将 ${user.username} 恢复为普通账户吗？恢复后可使用原密码登录。`,
             async () => {
                 try {
                     await adminService.setMemorial(token, user.id, memorial);
                     setUsers(prev => prev.map(u => (u.id === user.id ? { ...u, memorial } : u)));
                 } catch (e: unknown) {
-                    showDialog('alert', errorMessage(e) || 'Could not change the memorial setting.');
+                    showDialog('alert', errorMessage(e) || '更改纪念账户设置失败。');
                 }
             },
-            { confirmLabel: memorial ? 'Keep as memorial' : 'Make ordinary' },
+            { confirmLabel: memorial ? '设为纪念账户' : '恢复为普通账户' },
         );
     };
 
@@ -157,12 +157,12 @@ export function useUsers() {
             showDialog(
                 'alert',
                 sessionsRevoked > 0
-                    ? `Password changed. ${plural(sessionsRevoked, 'session')} signed out.`
-                    : 'Password changed.',
+                    ? `密码已修改，已结束 ${countLabel(sessionsRevoked, '个登录会话')}。`
+                    : '密码已修改。',
             );
             setTool('menu');
         } catch (e: unknown) {
-            showDialog('alert', errorMessage(e) || 'Could not change the password.');
+            showDialog('alert', errorMessage(e) || '修改密码失败。');
         }
     };
 
@@ -171,10 +171,10 @@ export function useUsers() {
         try {
             await adminService.changeUsername(token, user.id, newUsername);
             setUsers(prev => prev.map(u => (u.id === user.id ? { ...u, username: newUsername.trim() } : u)));
-            showDialog('alert', 'Username changed.');
+            showDialog('alert', '用户名已修改。');
             setTool('menu');
         } catch (e: unknown) {
-            showDialog('alert', errorMessage(e) || 'Could not change the username.');
+            showDialog('alert', errorMessage(e) || '修改用户名失败。');
         }
     };
 
@@ -182,13 +182,13 @@ export function useUsers() {
         if (!token) return;
         showDialog(
             'confirm',
-            `Remove the picture ${user.username} uploaded?`,
+            `确定要移除 ${user.username} 上传的头像吗？`,
             async () => {
                 try {
                     await adminService.resetAvatar(token, user.id);
-                    showDialog('alert', 'Picture removed.');
+                    showDialog('alert', '头像已移除。');
                 } catch {
-                    showDialog('alert', 'Could not remove the picture.');
+                    showDialog('alert', '移除头像失败。');
                 }
             },
             { danger: true },
@@ -216,19 +216,19 @@ export function useUsers() {
                         ),
                     );
                     const parts = [
-                        cleared.totp && 'the authenticator app',
-                        cleared.passkeys > 0 && plural(cleared.passkeys, 'passkey'),
-                        cleared.backupCodes > 0 && plural(cleared.backupCodes, 'backup code'),
+                        cleared.totp && '验证器应用',
+                        cleared.passkeys > 0 && countLabel(cleared.passkeys, '个通行密钥'),
+                        cleared.backupCodes > 0 && countLabel(cleared.backupCodes, '个备份码'),
                     ].filter(Boolean) as string[];
-                    const sessions = cleared.sessions > 0 ? ` ${plural(cleared.sessions, 'session')} signed out.` : '';
+                    const sessions = cleared.sessions > 0 ? `已结束 ${countLabel(cleared.sessions, '个登录会话')}。` : '';
                     showDialog(
                         'alert',
                         parts.length
-                            ? `Removed ${parts.join(', ')}.${sessions}`
-                            : `${user.username} had no two-step verification to remove.`,
+                            ? `已移除${parts.join('、')}。${sessions}`
+                            : `${user.username} 没有可移除的双重认证方式。`,
                     );
                 } catch (e: unknown) {
-                    showDialog('alert', errorMessage(e) || 'Could not reset two-step verification.');
+                    showDialog('alert', errorMessage(e) || '重置双重认证失败。');
                 }
             },
             { danger: true },
@@ -244,7 +244,7 @@ export function useUsers() {
                 prev.map(u => (u.id === user.id ? { ...u, backup_count: Math.max(0, (u.backup_count || 1) - 1) } : u)),
             );
         } catch {
-            showDialog('alert', 'Could not delete the backup.');
+            showDialog('alert', '删除备份失败。');
         }
     };
 
@@ -252,7 +252,7 @@ export function useUsers() {
         if (!token) return;
         showDialog(
             'confirm',
-            `Delete every cloud backup ${user.username} has?`,
+            `确定要删除 ${user.username} 的全部云备份吗？`,
             async () => {
                 try {
                     await adminService.purgeBackups(token, user.id);
@@ -265,7 +265,7 @@ export function useUsers() {
                         ),
                     );
                 } catch {
-                    showDialog('alert', 'Could not delete the backups.');
+                    showDialog('alert', '删除云备份失败。');
                 }
             },
             { danger: true },

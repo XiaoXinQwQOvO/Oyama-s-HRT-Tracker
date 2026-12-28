@@ -14,10 +14,7 @@ interface AccountFlowOptions {
  */
 export const useAccountFlows = ({ user, currentView, handleViewChange }: AccountFlowOptions) => {
     const [afterSignIn, setAfterSignIn] = useState<ViewKey | null>(null);
-    const [signInReason, setSignInReason] = useState<'share' | 'vote' | undefined>(undefined);
-    // The vote page can be opened from Settings or from the Overview nudge;
-    // its Back button returns to wherever it was opened from.
-    const [communityVoteReturn, setCommunityVoteReturn] = useState<ViewKey>('settings');
+    const [signInReason, setSignInReason] = useState<'share' | undefined>(undefined);
 
     // Navigating to Account can be deferred while the history entry it was
     // opened from unwinds. Only clear the reason once Account was actually
@@ -25,20 +22,10 @@ export const useAccountFlows = ({ user, currentView, handleViewChange }: Account
     // the user there and wipes the reason before the form can show it.
     const accountVisited = useRef(false);
 
-    const requireSignIn = (reason?: 'share' | 'vote', then?: ViewKey) => {
+    const requireSignIn = (reason?: 'share', then?: ViewKey) => {
         setSignInReason(reason);
         setAfterSignIn(then ?? null);
         handleViewChange('account');
-    };
-
-    const openCommunityVote = (from: ViewKey) => {
-        setCommunityVoteReturn(from);
-        handleViewChange('settings-community');
-    };
-
-    const signInForCommunityVote = (from: ViewKey) => {
-        setCommunityVoteReturn(from);
-        requireSignIn('vote', 'settings-community');
     };
 
     useEffect(() => {
@@ -64,10 +51,6 @@ export const useAccountFlows = ({ user, currentView, handleViewChange }: Account
 
     return {
         signInReason,
-        communityVoteReturn,
-        setCommunityVoteReturn,
         requireSignIn,
-        openCommunityVote,
-        signInForCommunityVote,
     };
 };

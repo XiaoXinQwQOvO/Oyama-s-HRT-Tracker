@@ -54,7 +54,8 @@ export function apiErrorCode(err: unknown): string {
 }
 
 const configuredApiOrigin = (() => {
-    const value = import.meta.env.VITE_API_ORIGIN?.trim();
+    const desktop = typeof window !== 'undefined' && '__TAURI__' in window;
+    const value = import.meta.env.VITE_API_ORIGIN?.trim() || (desktop ? 'https://hrt.mtf.quest' : '');
     if (!value) return '';
     let parsed: URL;
     try {
@@ -70,9 +71,8 @@ const configuredApiOrigin = (() => {
 
 /**
  * Resolve an API path against an optional build-time origin. Normal web and
- * self-hosted builds default to same-origin requests. Desktop/custom-protocol
- * builds can set VITE_API_ORIGIN without embedding a production hostname in
- * application code.
+ * self-hosted builds default to same-origin requests. Desktop builds use the
+ * deployed site unless VITE_API_ORIGIN is configured.
  */
 export function apiEndpoint(path: string): string {
     if (!path.startsWith('/')) throw new Error('API paths must start with "/"');

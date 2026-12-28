@@ -7,7 +7,7 @@ import { preventPinchZoom } from './utils/preventPinchZoom';
 import { watchInputMode } from './utils/inputMode';
 import { recoverReplaceJournal } from './utils/replaceJournal';
 
-watchForAppUpdates();
+if (import.meta.env.MODE !== 'mobile') watchForAppUpdates();
 preventPinchZoom();
 watchInputMode();
 

@@ -111,16 +111,8 @@
 
    push  into a page from the one above it.
    pop   back up to it.
-   fade  across, between sibling pages, and none, a tab chosen from a menu:
-         the page is simply there (viewMove.ts skips the transition).
-
-   Nothing here goes see-through. Both pages are captured on the page colour
-   (.main-view has a background), and neither fades: a cross-fade between two
-   pages lets the background show through halfway and reads as a flash. On a
-   phone the new page slides in over the old one, which drifts back a little,
-   and going back slides the top page away again, the way its own apps do. A
-   wide window doesn't slide a whole page across a desktop: the page that's
-   coming is put down at once a few pixels to the side and settles. */
+   fade  标签切换时只移动新页面，省去整屏快照。
+   none  初始加载和系统返回手势。 */
 
 :root {
     --move-dir: 1;
@@ -328,6 +320,21 @@ html[data-move="pop"]::view-transition-new(main-view) {
 }
 .view-in-pop {
     animation: settle-from-start var(--duration-slow) var(--ease-out);
+}
+
+@keyframes tab-arrive {
+    from {
+        opacity: .78;
+        transform: translate3d(calc(var(--tab-offset) * var(--move-dir)), 0, 0);
+    }
+}
+.view-tab-forward,
+.view-tab-backward {
+    --tab-offset: clamp(var(--space-4), 4vw, var(--space-6));
+    animation: tab-arrive var(--duration-base) var(--ease-out);
+}
+.view-tab-backward {
+    --tab-offset: calc(-1 * clamp(var(--space-4), 4vw, var(--space-6)));
 }
 
 /* Steps inside a page (a wizard's next step, the intro's pages, a tab's
@@ -1309,6 +1316,8 @@ path.ink-draw {
     .view-in-pop .pixel-lights,
     .view-in-push .pixel-snow,
     .view-in-pop .pixel-snow,
+    .view-tab-forward,
+    .view-tab-backward,
     .view-enter-forward,
     .view-enter-backward,
     .m-appear,

@@ -21,9 +21,8 @@ run_worker_first = ["/*", "!/assets/*"]
 enabled = true
 head_sampling_rate = 1
 
-# Cloudflare's edge sets CF-Connecting-IP and a client cannot. Self-hosted
-# Docker overrides this with `none` in its generated .dev.vars unless the
-# operator explicitly opts into a trusted proxy header.
+# Cloudflare's edge sets CF-Connecting-IP and a client cannot.
+# 自托管服务在 .env 里独立设置 TRUSTED_IP_SOURCE，默认不信任代理头。
 [vars]
 TRUSTED_IP_SOURCE = "cf"
 

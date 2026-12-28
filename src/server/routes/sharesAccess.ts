@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 
 import { checkRateLimit } from '../rateLimit';
+import { MYSQL_BACKOFF } from '../database';
 import { getClientIP, readSmallJsonBody } from '../requestInput';
 import { sha256Hex } from '../workerUtil';
 import { isJsonObject } from '../../shared/shareSnapshotSchema';
@@ -151,7 +152,9 @@ export async function handleSharesAccessRoute(ctx: RequestContext): Promise<Resp
         const passwordValid = await bcrypt.compare(body.password, share.password_hash);
         if (!passwordValid) {
             await env.DB.prepare(
-                `UPDATE dosage_shares
+                env.DB.dialect === 'mysql'
+                    ? `UPDATE dosage_shares SET ${MYSQL_BACKOFF} WHERE token_hash = ?`
+                    : `UPDATE dosage_shares
                     SET failed_attempts = failed_attempts + 1,
                         locked_until = CASE
                             WHEN failed_attempts + 1 >= 5

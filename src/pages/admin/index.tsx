@@ -39,10 +39,10 @@ const leaveMobileCat = (setMobileView: (v: MobileView) => void) => {
 };
 
 const CATS: { id: AdminCat; label: string; Icon: React.ElementType; hint: string }[] = [
-    { id: 'users', label: 'Users', Icon: Users, hint: 'Accounts, sign-in and cloud backups' },
-    { id: 'notice', label: 'Notice', Icon: Megaphone, hint: 'The banner across the top of the site' },
-    { id: 'donation', label: 'Donation', Icon: Flower, hint: 'Direct Monero and Trocador payout' },
-    { id: 'system', label: 'System', Icon: Server, hint: 'Storage and server status' },
+    { id: 'users', label: '用户', Icon: Users, hint: '账户、登录与云备份' },
+    { id: 'notice', label: '公告', Icon: Megaphone, hint: '编辑网站顶部的全站公告' },
+    { id: 'donation', label: '捐赠', Icon: Flower, hint: '设置 USDT（TRC20）收款地址' },
+    { id: 'system', label: '系统', Icon: Server, hint: '存储用量与服务器状态' },
 ];
 
 const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
@@ -135,8 +135,8 @@ const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                 isOpen={reauthOpen}
                 onClose={() => finishReauth(null)}
                 onConfirm={password => finishReauth(password)}
-                title="Confirm admin password"
-                description="This action changes account data. Enter the admin password to continue."
+                title="确认管理员密码"
+                description="请输入管理员密码以继续操作。"
                 masked
             />
             {/* ── Phone: the four rows, then one of them ─────────────── */}
@@ -145,7 +145,7 @@ const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                     {/* The title bar stays put while the page under it changes,
                         Christmas lights and all. */}
                     {mobileView === 'list' ? (
-                        <PageHeader title="Admin" onBack={onBack} />
+                        <PageHeader title="管理后台" onBack={onBack} />
                     ) : (
                         <PageHeader onBack={exitMobileCat} title={cats.find(c => c.id === mobileView)?.label} />
                     )}
@@ -188,7 +188,7 @@ const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                 with the four as tabs under the title. ── */}
             {wide && (
                 <div>
-                    <PageHeader title="Admin" />
+                    <PageHeader title="管理后台" />
                     <div className={`${PAGE_COLUMN} mt-3`}>
                         <Tabs tabs={cats} value={cat} onChange={selectCat} className="mb-4" />
                         <div key={cat} className={catAnim}>

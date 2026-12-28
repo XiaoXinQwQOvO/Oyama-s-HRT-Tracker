@@ -1,5 +1,14 @@
 import type { Env } from './env';
 
+export const mobileOrigin = 'https://hrt.mtf.quest';
+// 公开的签名证书指纹同时用于 Digital Asset Links 和 Android 返回的 WebAuthn 来源。
+export const apkFingerprint = '9E:56:03:86:1D:2F:B5:04:EB:52:24:A5:5C:82:91:A0:25:3C:65:61:73:79:92:5C:D7:9E:BA:6C:AF:2C:4C:7E';
+const apkOrigin = 'android:apk-key-hash:' + b64urlEncode(Uint8Array.from(apkFingerprint.split(':'), part => parseInt(part, 16)));
+
+export function matchesPasskeyOrigin(received: string, expected: string): boolean {
+    return received === expected || (expected === mobileOrigin && received === apkOrigin);
+}
+
 export function allowedPasskeyOrigins(url: URL, env: Env): Set<string> {
     const allowed = new Set<string>([url.origin]);
     if (url.protocol === 'http:') allowed.add(`https://${url.host}`);
@@ -15,6 +24,11 @@ export function allowedPasskeyOrigins(url: URL, env: Env): Set<string> {
 
 export function resolvePasskeyOrigin(request: Request, url: URL, env: Env): string | null {
     const origin = request.headers.get('Origin');
+    // 桌面应用只请求挑战。WebAuthn 在系统浏览器的正式网站上运行，
+    // 本地应用地址不作为凭据来源，也不加入验签白名单。
+    if (origin === 'tauri://localhost' || origin === 'http://tauri.localhost' || origin === 'https://tauri.localhost') {
+        return allowedPasskeyOrigins(url, env).has(mobileOrigin) ? mobileOrigin : null;
+    }
     if (!origin) return url.origin;
     return allowedPasskeyOrigins(url, env).has(origin) ? origin : null;
 }
@@ -165,7 +179,7 @@ export async function verifyPasskeyAssertion(
     if (clientData.type !== 'webauthn.get') throw new Error('Wrong type');
     const received = clientData.challenge.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
     if (received !== expectedChallenge.replace(/=/g, '')) throw new Error('Challenge mismatch');
-    if (clientData.origin !== expectedOrigin) throw new Error('Origin mismatch');
+    if (!matchesPasskeyOrigin(clientData.origin, expectedOrigin)) throw new Error('Origin mismatch');
 
     const authBytes = b64urlDecode(authenticatorDatab64);
     const { rpIdHash, flags, signCount } = parseAuthData(authBytes);

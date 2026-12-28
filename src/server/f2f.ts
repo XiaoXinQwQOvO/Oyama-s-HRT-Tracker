@@ -283,7 +283,10 @@ async function assignSeat(env: Env, userId: string, now: number): Promise<{ coho
         }
 
         const inserted = await env.DB.prepare(
-            `INSERT INTO f2f_seats (cohort_id, seat, user_id, status, created_at, updated_at)
+            env.DB.dialect === 'mysql'
+                ? `INSERT IGNORE INTO f2f_seats (cohort_id, seat, user_id, status, created_at, updated_at)
+                   VALUES (?, ?, ?, 'active', ?, ?)`
+                : `INSERT INTO f2f_seats (cohort_id, seat, user_id, status, created_at, updated_at)
              VALUES (?, ?, ?, 'active', ?, ?)
              ON CONFLICT (cohort_id, seat) DO NOTHING`,
         )
