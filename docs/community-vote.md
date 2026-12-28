@@ -1,4 +1,7 @@
-# Community funding vote
+# Community funding vote (archived)
+
+> The vote has closed. The proposal below no longer determines how donations are accepted or distributed.
+> See the [current donation details](./DONATE.md) for the USDT address on TRON (TRC20) and the 80% project / 20% @XiaoXinQwQOvO split.
 
 The app includes a one-off advisory vote on whether the project should accept
 cryptocurrency donations, how donations would be split, and which currencies to

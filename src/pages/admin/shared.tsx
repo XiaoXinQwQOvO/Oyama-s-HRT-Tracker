@@ -25,7 +25,6 @@ const adminErrors: Record<string, string> = {
     NOT_FOUND: '找不到该用户。',
     CONFLICT: '该用户名已被占用。',
     MIGRATION_REQUIRED: '请先更新数据库中的纪念账户字段。',
-    INVALID_DONATION_ADDRESS: '请输入有效的 TRON（TRC20）收款地址。',
 };
 
 export function errorMessage(error: unknown): string {

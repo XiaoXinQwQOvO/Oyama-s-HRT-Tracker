@@ -68,10 +68,11 @@
 
 资金用途：运行公开实例、维持域名，以及开发测试中的 AI 调用均会产生实际费用。如果长期资金不足，开发进度将会放缓。
 
-- Monero：`86fnX9pg9VqD5SjJNDjbxKemf5wEvHz7mDojKztJyov8PVKCGVeC7QKijLQrb9QT7KabaXhXFn3HoPbDvWAk6dYrUBgB9p5`
-- Bitcoin：`bc1qdgfj0rm0tguna4nk36lxmeq45h59hscusrthk2`
+仅接收 **USDT（TRON / TRC20）**。转账前请核对网络和收款地址。
 
-资金分配见 [DONATE.zh-CN.md](./docs/DONATE.zh-CN.md)（40% 项目、30% @fantuanmtf、30% @SmirnovaOyama）。
+`TQ6jGML67zoGzhGLPQH8QawvNSDiWtTKaS`
+
+捐赠的 **80%** 用于项目开发与维护，**20%** 分配给 [@XiaoXinQwQOvO](https://github.com/XiaoXinQwQOvO)。详见[捐赠说明](./docs/DONATE.zh-CN.md)。
 
 # 功能
 

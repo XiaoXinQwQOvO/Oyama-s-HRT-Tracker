@@ -8,7 +8,7 @@ import { getClientIP } from '../requestInput';
 import { checkRateLimit } from '../rateLimit';
 import { handleReminders } from '../reminders';
 import { NOTICE_COLUMNS, type SiteNoticeRow, serializeNotice } from '../notice';
-import { readDonation } from '../donation';
+import { donation } from '../../shared/donation';
 
 export async function handlePublicRoutes(ctx: RequestContext): Promise<Response | null> {
     const { request, env, url, corsHeaders, jsonError, withSecurityHeaders } = ctx;
@@ -114,7 +114,6 @@ export async function handlePublicRoutes(ctx: RequestContext): Promise<Response 
             });
         }
 
-        const donation = await readDonation(env.DB);
         return withSecurityHeaders(
             new Response(JSON.stringify({ donation }), {
                 status: 200,

@@ -221,9 +221,9 @@ export const UPDATES: UpdateDay[] = [
                 'zh-TW': '在 F2F 公鑰圈中上傳、停用或撤銷金鑰，以及核准新的 hrt-tool 裝置時，須先再次輸入密碼；如已啟用雙重驗證，還須輸入驗證碼。',
             },
             {
-                en: 'The donation card on the Community funding vote page shows a Monero QR code you can scan with a wallet, and the address in short groups that are easier to check.',
-                zh: '“社区资助投票”页面的捐赠卡片新增可供钱包扫描的门罗币二维码，地址亦分组显示，便于核对。',
-                'zh-TW': '「社群資助投票」頁面的捐贈卡片新增可供錢包掃描的門羅幣 QR Code，位址亦分組顯示，便於核對。',
+                en: 'The support section shows a scannable QR code and groups the address so you can check it more easily.',
+                zh: '“支持”里可以扫码，收款地址分组显示，便于核对。',
+                'zh-TW': '「支持」裡可以掃描 QR Code，收款地址分組顯示，方便核對。',
             },
             {
                 en: 'Share links also work in browsers without built-in compression, such as older browsers and some Tor Browser setups.',
@@ -411,9 +411,9 @@ export const UPDATES: UpdateDay[] = [
         date: '2026-11-14',
         lines: [
             {
-                en: 'The project can be supported with Monero, and other coins are swapped to it through Trocador. Support this project is in Settings, General.',
-                zh: '本项目现可通过门罗币提供支持，其他币种将经由 Trocador 兑换为门罗币。“支持这个项目”位于“设置”的“常规设置”中。',
-                'zh-TW': '本專案現可透過門羅幣提供支持，其他幣種將經由 Trocador 兌換為門羅幣。「支持這個專案」位於「設定」的「一般設定」中。',
+                en: 'You can find the option to support the project in Settings, General.',
+                zh: '你可以在“设置”的“常规设置”中找到“支持这个项目”。',
+                'zh-TW': '你可以在「設定」的「一般設定」中找到「支持這個專案」。',
             },
             {
                 en: 'Everyday security has a new scenario on guilt traps, and how to step out of them instead of proving yourself.',

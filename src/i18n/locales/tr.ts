@@ -5,6 +5,13 @@ import { EN_BASE } from './en';
 export const TR = {
     ...EN_BASE,
     'list.sep': ', ',
+    'settings.section.support': 'Destek',
+    'settings.support.title': 'Bu projeyi destekle',
+    'settings.support.network': 'Yalnızca TRON (TRC20) ağında USDT gönder. Göndermeden önce ağı ve adresi kontrol et',
+    'settings.support.split': 'Bağışın %{projectPercent}’i projenin geliştirilmesi ve bakımı için ayrılır, %{maintainerPercent}’si {maintainer} hesabına gider',
+    'settings.support.copied': 'Kopyalandı',
+    'settings.support.admin': 'Bağışlar',
+    'settings.support.admin_hint': 'USDT adresini ve bağış dağılımını görüntüle',
     'settings.section.model': 'Tahminlerin dayandığı bilgiler',
     'settings.section.supplies': 'Elindekiler',
     'settings.section.display': 'Dil ve görünüm',

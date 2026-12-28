@@ -8,7 +8,7 @@ import { isMemorialAccount, logDeletion, renameUser } from '../userHelpers';
 import { readSmallJsonBody } from '../requestInput';
 import { LIVE_SESSION_SQL } from './sessions';
 import { MAX_NOTICE_BODY, NOTICE_COLUMNS, NOTICE_LANGS, type SiteNoticeRow, serializeNotice } from '../notice';
-import { parseDonationDraft, readDonation, saveDonation } from '../donation';
+import { donation } from '../../shared/donation';
 
 import type { RequestContext } from '../worker';
 import type { Statement } from '../database';
@@ -216,22 +216,9 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
         );
     }
 
-    if (url.pathname === '/api/admin/donation' && (request.method === 'GET' || request.method === 'PUT')) {
-        let donation;
-        if (request.method === 'PUT') {
-            const parsedBody = await readSmallJsonBody(request);
-            if (!parsedBody.ok) {
-                return parsedBody.tooLarge
-                    ? jsonError('TOO_LARGE', 'Request body is too large', 413)
-                    : jsonError('INVALID_REQUEST', 'Invalid JSON body', 400);
-            }
-            const address = parseDonationDraft(parsedBody.value);
-            if (address === null) {
-                return jsonError('INVALID_DONATION_ADDRESS', '请输入有效的 TRON（TRC20）收款地址。', 400);
-            }
-            donation = await saveDonation(env.DB, address);
-        } else {
-            donation = await readDonation(env.DB);
+    if (url.pathname === '/api/admin/donation') {
+        if (request.method !== 'GET') {
+            return jsonError('INVALID_REQUEST', 'Method not allowed', 405, { Allow: 'GET' });
         }
         return withSecurityHeaders(
             new Response(JSON.stringify({ donation }), {

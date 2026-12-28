@@ -68,10 +68,11 @@ The tracker is free and will remain free: there are no subscriptions, paid featu
 
 Why donations are needed: the public instance, the domain, and the AI calls used during development all incur real costs. If funding remains insufficient for an extended period, development will slow down.
 
-- Monero: `86fnX9pg9VqD5SjJNDjbxKemf5wEvHz7mDojKztJyov8PVKCGVeC7QKijLQrb9QT7KabaXhXFn3HoPbDvWAk6dYrUBgB9p5`
-- Bitcoin: `bc1qdgfj0rm0tguna4nk36lxmeq45h59hscusrthk2`
+We accept **USDT on TRON (TRC20) only**. Check the network and address before sending.
 
-See [DONATE.md](./DONATE.md) for how donations are split (40% project, 30% @fantuanmtf, 30% @SmirnovaOyama).
+`TQ6jGML67zoGzhGLPQH8QawvNSDiWtTKaS`
+
+We allocate **80%** of donations to project development and maintenance and **20%** to [@XiaoXinQwQOvO](https://github.com/XiaoXinQwQOvO). See [donation details](./DONATE.md).
 
 # Features
 

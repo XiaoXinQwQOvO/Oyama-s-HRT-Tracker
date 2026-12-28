@@ -9,19 +9,17 @@ Oyama's HRT Tracker 是免费的：没有订阅、没有付费功能、也没有
 项目运营会产生实际费用：托管公开实例、域名，以及开发和测试中使用的 AI
 调用。如果长期资金不足，开发进度将会放缓。
 
-## 资金去向
-
-- 30% — [@fantuanmtf](https://github.com/fantuanmtf)
-- 30% — [@SmirnovaOyama](https://github.com/SmirnovaOyama)
-- 40% — 项目开发与维护（基础设施、发布、代码审查）
-
 ## 捐赠渠道
 
-- Monero（直接转账）：`83cW4PFAGbjT1RiP1q5HG2gcKWqZXG4DRGcyXvPDBzUmVxMi6LgXZGjZn8hLp6CT6hCzysxyiS6H9Ss8JqQGqmKE9neYCm9`
-- Bitcoin、Ethereum 和其他币种：请使用应用内「社区资助」页面的捐赠按钮，由
-  Trocador 兑换成 Monero；项目不持有原币种。
+仅接收 **USDT（TRON / TRC20）**。请在转账前核对网络和收款地址。
 
-只公布 Monero 地址。其他币种由 Trocador 及合作交易所处理，项目不托管资金；
-仅在 Monero 到账后，捐赠方视为完成。如果本文件和站点显示不一致，以应用内页面为准。
+`TQ6jGML67zoGzhGLPQH8QawvNSDiWtTKaS`
+
+你也可以在应用的「设置 → 常规设置 → 支持」中复制地址或扫描二维码。
+
+## 资金分配
+
+- **80%** 用于项目开发与维护，包括基础设施、版本发布和代码审查
+- **20%** 分配给 [@XiaoXinQwQOvO](https://github.com/XiaoXinQwQOvO)
 
 感谢每一位使用者，祝愿各位一切顺利，身体健康。

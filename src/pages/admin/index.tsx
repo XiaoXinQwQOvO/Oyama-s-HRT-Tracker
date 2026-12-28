@@ -6,7 +6,8 @@ import { settingsSection, rowBleed } from '../../components/SettingsListItem';
 import Tabs, { useSwitchAnimation } from '../../components/Tabs';
 import { navDepth, pushNavEntry, readNavEntry, replaceNavEntry, stepBack, TAB_RESELECT } from '../../hooks/navHistory';
 import { setAdminReauthPrompt } from '../../services/adminReauth';
-import { useDonation, DonationPanel } from './DonationPanel';
+import DonationSupport from '../../components/DonationSupport';
+import { useTranslation } from '../../contexts/LanguageContext';
 import { NoticePanel, useNotice } from './NoticePanel';
 import { SystemPanel, useStorage } from './SystemPanel';
 import { CAT_ORDER, MOBILE_ORDER, AdminCat, MobileView } from './types';
@@ -37,13 +38,6 @@ const leaveMobileCat = (setMobileView: (v: MobileView) => void) => {
     if (readNavEntry()?.cat) stepBack();
     else setMobileView('list');
 };
-
-const CATS: { id: AdminCat; label: string; Icon: React.ElementType; hint: string }[] = [
-    { id: 'users', label: '用户', Icon: Users, hint: '账户、登录与云备份' },
-    { id: 'notice', label: '公告', Icon: Megaphone, hint: '编辑网站顶部的全站公告' },
-    { id: 'donation', label: '捐赠', Icon: Flower, hint: '设置 USDT（TRC20）收款地址' },
-    { id: 'system', label: '系统', Icon: Server, hint: '存储用量与服务器状态' },
-];
 
 const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
     const wide = useWide();
@@ -76,7 +70,18 @@ const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
         resolve?.(password);
     };
 
-    const cats = CATS;
+    const { t } = useTranslation();
+    const cats: { id: AdminCat; label: string; Icon: React.ElementType; hint: string }[] = [
+        { id: 'users', label: '用户', Icon: Users, hint: '账户、登录与云备份' },
+        { id: 'notice', label: '公告', Icon: Megaphone, hint: '编辑网站顶部的全站公告' },
+        {
+            id: 'donation',
+            label: t('settings.support.admin'),
+            Icon: Flower,
+            hint: t('settings.support.admin_hint'),
+        },
+        { id: 'system', label: '系统', Icon: Server, hint: '存储用量与服务器状态' },
+    ];
 
     const selectCat = (c: AdminCat) => {
         _savedCat = c;
@@ -115,7 +120,6 @@ const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
     const active = wide ? cat : mobileView;
     const users = useUsers();
     const notice = useNotice({ active: active === 'notice' });
-    const donation = useDonation({ active: active === 'donation' });
     const storage = useStorage();
 
     const catContent = (id: AdminCat) =>
@@ -124,7 +128,7 @@ const Admin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
         ) : id === 'notice' ? (
             <NoticePanel state={notice} />
         ) : id === 'donation' ? (
-            <DonationPanel state={donation} />
+            <DonationSupport />
         ) : (
             <SystemPanel state={storage} />
         );

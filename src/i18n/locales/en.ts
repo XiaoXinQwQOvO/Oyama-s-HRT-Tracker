@@ -1448,9 +1448,11 @@ export const EN_BASE = {
     'milktea.footer': 'This concludes the hidden page. Thank you for using this tool.',
     'settings.section.support': 'Support',
     'settings.support.title': 'Support this project',
-    'settings.support.network': 'Send only USDT on TRON (TRC20). Check the network and address before sending.',
+    'settings.support.network': 'Send only USDT on TRON (TRC20). Check the network and address before sending',
+    'settings.support.split': '{projectPercent}% goes to project development and maintenance, {maintainerPercent}% to {maintainer}',
     'settings.support.copied': 'Copied',
-    'settings.support.unavailable': 'Donation information is unavailable right now. Please try again later.',
+    'settings.support.admin': 'Donations',
+    'settings.support.admin_hint': 'View the USDT address and funding split',
     'closed.title': 'No longer available',
     'closed.body':
         'HRT Tracker is no longer available on this site. The only thing that still works here is downloading your data.',

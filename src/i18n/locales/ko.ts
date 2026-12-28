@@ -2,6 +2,13 @@
 
 export const KO = {
     'list.sep': ', ',
+    'settings.section.support': '후원',
+    'settings.support.title': '이 프로젝트 후원하기',
+    'settings.support.network': 'TRON(TRC20) 네트워크의 USDT만 받습니다. 송금 전에 네트워크와 주소를 확인하세요',
+    'settings.support.split': '후원금의 {projectPercent}%는 프로젝트 개발과 유지 관리에 사용하고 {maintainerPercent}%는 {maintainer}에게 배분합니다',
+    'settings.support.copied': '복사됨',
+    'settings.support.admin': '후원금',
+    'settings.support.admin_hint': 'USDT 수신 주소와 후원금 배분 확인',
     'settings.section.model': '추정에 쓰이는 정보',
     'settings.section.supplies': '보유량',
     'settings.section.display': '언어와 표시',
