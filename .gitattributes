@@ -1,0 +1,2 @@
+/build-android.bat text eol=crlf
+/build-ios.bat text eol=crlf

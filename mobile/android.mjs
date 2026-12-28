@@ -52,12 +52,31 @@ run(join(java, 'java.exe'), [...jvm, '-cp', join(tools, 'lib/d8.jar'), 'com.andr
 run(join(tools, 'aapt.exe'), ['add', 'resources.apk', 'classes.dex']);
 run(join(tools, 'zipalign.exe'), ['-f', '4', 'resources.apk', 'aligned.apk']);
 
-// 没有设置环境变量时，由 apksigner 在终端提示输入密码。
-const passwords = process.env.HRT_STORE_PASS ? ['--ks-pass', 'env:HRT_STORE_PASS',
-    '--key-pass', process.env.HRT_KEY_PASS ? 'env:HRT_KEY_PASS' : 'env:HRT_STORE_PASS'] : [];
-jar('apksigner', 'sign', '--ks', keystore, '--ks-key-alias', 'xiaoxin', ...passwords,
+const signing = ['sign', '--ks', keystore,
     '--v1-signing-enabled', 'true', '--v2-signing-enabled', 'true', '--v3-signing-enabled', 'true',
-    '--v4-signing-enabled', 'false', '--out', 'signed.apk', 'aligned.apk');
+    '--v4-signing-enabled', 'false', '--out', 'signed.apk'];
+if (process.env.HRT_SIGNING_CREDENTIAL) {
+    // 仅在签名进程内读取游戏的本机凭据，构建工具和前端资源均不接触密码。
+    const script = `
+        $ErrorActionPreference = 'Stop'
+        $credential = Import-Clixml -LiteralPath $env:HRT_SIGNING_CREDENTIAL
+        $env:HRT_STORE_PASS = $credential.GetNetworkCredential().Password
+        $signArgs = ConvertFrom-Json -InputObject $env:HRT_SIGN_ARGS
+        & $env:HRT_JAVA @signArgs --ks-key-alias $credential.UserName --ks-pass env:HRT_STORE_PASS --key-pass env:HRT_STORE_PASS aligned.apk
+        exit $LASTEXITCODE
+    `;
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+        cwd: work, stdio: 'inherit', env: {
+            ...process.env,
+            HRT_JAVA: join(java, 'java.exe'),
+            HRT_SIGN_ARGS: JSON.stringify([...jvm, '-jar', join(tools, 'lib/apksigner.jar'), ...signing]),
+        },
+    });
+} else {
+    const passwords = process.env.HRT_STORE_PASS ? ['--ks-pass', 'env:HRT_STORE_PASS',
+        '--key-pass', process.env.HRT_KEY_PASS ? 'env:HRT_KEY_PASS' : 'env:HRT_STORE_PASS'] : [];
+    jar('apksigner', ...signing, '--ks-key-alias', 'xiaoxin', ...passwords, 'aligned.apk');
+}
 jar('apksigner', 'verify', '--verbose', 'signed.apk');
 run(join(tools, 'zipalign.exe'), ['-c', '4', 'signed.apk']);
 const output = join(release, 'HRT-Tracker-' + version + '.apk');
