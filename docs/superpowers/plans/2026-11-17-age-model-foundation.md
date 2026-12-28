@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 18, TypeScript 5.8, Vite, Vitest, Tailwind CSS v4, i18n object packs in `src/i18n/translations.ts`.
 
-**Spec:** [Issue #316 — Puberty-aware PK](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/issues/316). The age literature synthesis is in the issue body; there is no separate spec file.
+**Spec:** [Issue #316 — Puberty-aware PK](https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/issues/316). The age literature synthesis is in the issue body; there is no separate spec file.
 
 ## Global Constraints
 

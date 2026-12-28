@@ -1,12 +1,12 @@
 # Vulnerability report templates
 
 This page gives you a report shape for each kind of problem, so triage does not
-start with a guessing game. It complements [SECURITY.md](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/blob/main/.github/SECURITY.md)
+start with a guessing game. It complements [SECURITY.md](https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/blob/main/.github/SECURITY.md)
 and [Security-Researchers](Security-Researchers); it does not change the private
 disclosure policy.
 
 **Report privately.** Use GitHub's private advisory form:
-<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/security/advisories/new>.
+<https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/security/advisories/new>.
 Never open a public issue, discussion, or pull request with exploit details.
 Reports can be written in English or Chinese. 报告可用英文或中文。
 
@@ -254,4 +254,4 @@ for the local lab and the recent security history.
 
 - [Security](Security) — operator hardening and the disclosure policy
 - [Security-Researchers](Security-Researchers) — safe local lab and recent fixes
-- [SECURITY.md](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/blob/main/.github/SECURITY.md) — the canonical policy
+- [SECURITY.md](https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/blob/main/.github/SECURITY.md) — the canonical policy

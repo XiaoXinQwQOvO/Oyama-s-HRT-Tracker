@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://hrt.mahiro.uk"><b>Download your data</b></a>
   &nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/releases/latest"><b>macOS and Windows</b></a>
+  <a href="https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/releases/latest"><b>macOS and Windows</b></a>
   &nbsp;&nbsp;&nbsp;
   <a href="#support-the-project"><b>Support the project</b></a>
 </p>
@@ -163,15 +163,15 @@ The guide is in English so different agents and tools can share one canonical re
   <a href="https://github.com/LaoZhong-Mihari">@LaoZhong-Mihari</a>
   <br />
   <br />
-  <b><a href="https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/graphs/contributors">Contributors</a></b>
+  <b><a href="https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/graphs/contributors">Contributors</a></b>
   <br />
   <br />
-  <a href="https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=xunxunProjects/Oyama-s-HRT-Tracker" alt="Contributors" />
+  <a href="https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=XiaoXinQwQOvO/Oyama-s-HRT-Tracker" alt="Contributors" />
   </a>
 </p>
 
-To report a bug or suggest an improvement, [open an issue](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/issues/new/choose).
+To report a bug or suggest an improvement, [open an issue](https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/issues/new/choose).
 
 Wishing steady progress and good health to everyone who uses this tool.
 

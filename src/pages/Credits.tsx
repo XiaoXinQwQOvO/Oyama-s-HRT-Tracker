@@ -15,7 +15,7 @@ import { inertWhen } from '../utils/inert';
 // credits pages usually are, so names and project titles read the same for
 // everyone.
 
-const REPO = 'https://github.com/xunxunProjects/Oyama-s-HRT-Tracker';
+const REPO = 'https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker';
 
 interface Entry {
     name: string;

@@ -55,7 +55,7 @@ You need **Node.js 22** (the version CI uses) and npm.
 ### Frontend only 仅前端
 
 ```bash
-git clone https://github.com/xunxunProjects/Oyama-s-HRT-Tracker.git
+git clone https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker.git
 cd Oyama-s-HRT-Tracker
 npm install
 npm run dev

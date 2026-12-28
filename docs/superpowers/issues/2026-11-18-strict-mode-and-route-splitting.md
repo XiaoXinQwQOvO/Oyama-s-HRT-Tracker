@@ -1,5 +1,5 @@
 <!--
-Submitted as https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/issues/323
+Submitted as https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/issues/323
 
 Title: chore: enable TypeScript strict mode and split page bundles (tracking)
 -->

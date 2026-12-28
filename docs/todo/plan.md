@@ -8,7 +8,7 @@
 > current contributor rules and `docs/superpowers/2026-11-27-1.6-rc1-audit.md`
 > for current known issues.
 
-Source issue: https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/issues/215
+Source issue: https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/issues/215
 Source design doc: `docs/transmasc_hrt_modeling_document.md` (v1.0)
 Target level: transfeminine estradiol stack in `logic.ts` / `Algorithm Explanation.md`.
 

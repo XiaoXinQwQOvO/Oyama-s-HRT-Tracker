@@ -9,7 +9,7 @@ Requirements: Node.js 22.23.4+, npm, and a C toolchain only if you build the des
 app.
 
 ```bash
-git clone https://github.com/xunxunProjects/Oyama-s-HRT-Tracker.git
+git clone https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker.git
 cd Oyama-s-HRT-Tracker
 npm install
 

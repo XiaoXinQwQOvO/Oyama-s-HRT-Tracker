@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://hrt.mahiro.uk"><b>下载您的数据</b></a>
   &nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/releases/latest"><b>macOS 与 Windows 桌面版</b></a>
+  <a href="https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/releases/latest"><b>macOS 与 Windows 桌面版</b></a>
   &nbsp;&nbsp;&nbsp;
   <a href="#支持项目"><b>支持本项目</b></a>
 </p>
@@ -162,15 +162,15 @@
   <a href="https://github.com/LaoZhong-Mihari">@LaoZhong-Mihari</a>
   <br />
   <br />
-  <b><a href="https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/graphs/contributors">贡献者</a></b>
+  <b><a href="https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/graphs/contributors">贡献者</a></b>
   <br />
   <br />
-  <a href="https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=xunxunProjects/Oyama-s-HRT-Tracker" alt="贡献者" />
+  <a href="https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=XiaoXinQwQOvO/Oyama-s-HRT-Tracker" alt="贡献者" />
   </a>
 </p>
 
-如发现问题或有改进建议，欢迎[提交 issue](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/issues/new/choose)。
+如发现问题或有改进建议，欢迎[提交 issue](https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/issues/new/choose)。
 
 祝愿每一位使用者一切顺利，身体健康。
 

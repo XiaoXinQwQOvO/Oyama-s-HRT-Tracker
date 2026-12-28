@@ -8,7 +8,7 @@ the data is encrypted, and keep the server and its database private.
 Do **not** open a public issue, discussion, or pull request for a security
 problem. Use GitHub's private advisory form:
 
-<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/security/advisories/new>
+<https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/security/advisories/new>
 
 Include the version or deployment, reproduction steps, and what an attacker
 could do. Use test accounts and sample data; never access data that is not
@@ -18,7 +18,7 @@ The maintainers aim to acknowledge a report within seven days, fix confirmed
 problems with a regression test, and publish an advisory once users can
 update. Please allow a reasonable window before public disclosure. The full
 policy, scope, and supported versions are in
-[`SECURITY.md`](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker/blob/main/.github/SECURITY.md).
+[`SECURITY.md`](https://github.com/XiaoXinQwQOvO/Oyama-s-HRT-Tracker/blob/main/.github/SECURITY.md).
 Use [Security-Reporting](Security-Reporting) to pick a template for a low,
 medium, high, RCE, information-disclosure, or other finding.
 
