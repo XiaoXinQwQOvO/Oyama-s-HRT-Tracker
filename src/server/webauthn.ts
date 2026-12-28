@@ -1,8 +1,11 @@
+import assetLinks from '../../mobile/android/assetlinks.json' with { type: 'json' };
 import type { Env } from './env';
+
+export { assetLinks };
 
 export const mobileOrigin = 'https://hrt.mtf.quest';
 // 公开的签名证书指纹同时用于 Digital Asset Links 和 Android 返回的 WebAuthn 来源。
-export const apkFingerprint = '9E:56:03:86:1D:2F:B5:04:EB:52:24:A5:5C:82:91:A0:25:3C:65:61:73:79:92:5C:D7:9E:BA:6C:AF:2C:4C:7E';
+export const apkFingerprint = assetLinks[0].target.sha256_cert_fingerprints[0];
 const apkOrigin = 'android:apk-key-hash:' + b64urlEncode(Uint8Array.from(apkFingerprint.split(':'), part => parseInt(part, 16)));
 
 export function matchesPasskeyOrigin(received: string, expected: string): boolean {

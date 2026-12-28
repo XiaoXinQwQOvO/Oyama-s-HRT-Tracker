@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { isSea } from 'node:sea';
 import mysql from 'mysql2/promise';
 import worker, { type Env } from '../worker';
-import { apkFingerprint, mobileOrigin } from '../webauthn';
+import { assetLinks, mobileOrigin } from '../webauthn';
 import { REMINDER_CRON } from '../reminders';
 import { createDatabase } from './mysql';
 import { localAvatars } from './avatars';
@@ -35,14 +35,7 @@ const root = isSea() ? join(import.meta.dirname, 'dist') : './dist';
 assets.get('/.well-known/assetlinks.json', c => {
     if (new URL(c.req.url).hostname !== new URL(mobileOrigin).hostname &&
         config.PUBLIC_APP_ORIGIN !== mobileOrigin) return c.notFound();
-    return c.json([{
-        relation: ['delegate_permission/common.get_login_creds'],
-        target: {
-            namespace: 'android_app',
-            package_name: 'quest.mtf.hrt',
-            sha256_cert_fingerprints: [apkFingerprint],
-        },
-    }]);
+    return c.json(assetLinks);
 });
 assets.use('*', serveStatic({ root }));
 assets.get('*', serveStatic({ root, path: 'index.html' }));

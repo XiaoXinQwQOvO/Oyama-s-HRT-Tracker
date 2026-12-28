@@ -88,9 +88,13 @@ export default defineConfig(() => {
                     // the install precache back into a full bundle download.
                     maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
                     cleanupOutdatedCaches: true,
-                    // Shared pages require the network API and should always load the
-                    // current application shell instead of an older precached shell.
-                    navigateFallbackDenylist: [/^\/mobile-passkey\.html$/, /^\/share(?:\/|$)/, /^\/api(?:\/|$)/],
+                    // 域名关联文件和认证页面必须直接访问服务端，不能回退到离线首页。
+                    navigateFallbackDenylist: [
+                        /^\/\.well-known\/assetlinks\.json(?:\?|$)/,
+                        /^\/mobile-passkey\.html$/,
+                        /^\/share(?:\/|$)/,
+                        /^\/api(?:\/|$)/,
+                    ],
                     runtimeCaching: [
                         {
                             // Never cache API responses: they can contain
