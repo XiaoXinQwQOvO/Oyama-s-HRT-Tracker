@@ -18,12 +18,19 @@ describe('RC version policy', () => {
         expect(guide).toMatch(/Do not "fix" this/i);
     });
 
-    it('marks the release as 1.6.0, the final release', () => {
-        expect(read('package.json')).toContain('"version": "1.6.0"');
-        expect(read('package-lock.json')).toContain('"version": "1.6.0"');
-        expect(read('src-tauri/tauri.conf.json')).toContain('"version": "1.6.0"');
-        expect(read('src-tauri/Cargo.toml')).toContain('version = "1.6.0"');
-        expect(read('src-tauri/Cargo.lock')).toContain('version = "1.6.0"');
+    it('keeps the desktop and mobile versions in sync with the next build', () => {
+        const { version } = JSON.parse(read('package.json'));
+        const lock = JSON.parse(read('package-lock.json'));
+        expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+        expect(lock.version).toBe(version);
+        expect(lock.packages[''].version).toBe(version);
+        expect(JSON.parse(read('src-tauri/tauri.conf.json')).version).toBe(version);
+        for (const path of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
+            expect(read(path).replaceAll('\r\n', '\n')).toContain(`name = "hrt-tracker"\nversion = "${version}"`);
+        }
+    });
+
+    it('preserves the upstream 1.6.0 release history', () => {
         expect(read('docs/CHANGELOG.md')).toMatch(/^## 1\.6\.0\b/m);
         for (const path of ['docs/AI-GUIDE.md', 'wiki/AI-Contributors.md']) {
             const doc = read(path);

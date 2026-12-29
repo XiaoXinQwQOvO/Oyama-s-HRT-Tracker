@@ -1,2 +1,4 @@
+/build-all.bat text eol=crlf
 /build-android.bat text eol=crlf
 /build-ios.bat text eol=crlf
+/scripts/build-macos.sh text eol=lf

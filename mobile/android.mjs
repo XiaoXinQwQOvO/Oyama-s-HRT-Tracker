@@ -86,7 +86,24 @@ if (process.env.HRT_SIGNING_CREDENTIAL) {
         '--key-pass', process.env.HRT_KEY_PASS ? 'env:HRT_KEY_PASS' : 'env:HRT_STORE_PASS'] : [];
     jar('apksigner', ...signing, '--ks-key-alias', 'xiaoxin', ...passwords, unsignedApk);
 }
-jar('apksigner', 'verify', '--verbose', 'signed.apk');
+const verification = execFileSync(join(java, 'java.exe'), [
+    ...jvm, '-jar', join(tools, 'lib/apksigner.jar'), 'verify', '--verbose', '--print-certs', 'signed.apk',
+], { cwd: work, encoding: 'utf8' });
+for (const scheme of ['v1', 'v2', 'v3']) {
+    if (!verification.split(/\r?\n/).some(line => line.startsWith('Verified using ' + scheme + ' scheme ') && line.endsWith(': true'))) {
+        throw new Error('APK 缺少签名 ' + scheme);
+    }
+}
+const [association] = JSON.parse(readFileSync('mobile/android/assetlinks.json', 'utf8'));
+const digest = verification.match(/Signer #1 certificate SHA-256 digest: ([a-f0-9]+)/i)[1].toUpperCase();
+if (!association.target.sha256_cert_fingerprints.some(value => value.replaceAll(':', '') === digest)) {
+    throw new Error('APK 签名证书与通行密钥域名关联配置不一致');
+}
+const manifest = execFileSync(join(tools, 'aapt2.exe'), ['dump', 'badging', 'signed.apk'], { cwd: work, encoding: 'utf8' });
+if (!manifest.startsWith(`package: name='${association.target.package_name}' versionCode='${buildNumber}' versionName='${version}'`)) {
+    throw new Error('APK 包名或版本与待发布版本不一致');
+}
+console.log(`APK ${version} (${buildNumber})，v1、v2、v3 签名和域名关联证书验证通过`);
 run(join(tools, 'zipalign.exe'), ['-c', '4', 'signed.apk']);
 const output = join(release, 'HRT-Tracker-' + version + '.apk');
 copyFileSync(join(work, 'signed.apk'), output);

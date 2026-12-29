@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 export const origin = 'https://hrt.mtf.quest';
 export const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 export const buildNumber = version.split('.').reduce((v, n) => v * 100 + Number(n), 0) + 1;
-export const release = resolve('release');
+export const release = resolve(process.env.HRT_RELEASE_DIR || 'release');
 const scratch = process.platform === 'win32' ? 'E:/agent临时文件/Oyama-s-HRT-Tracker-main/mobile' : tmpdir();
 mkdirSync(scratch, { recursive: true });
 mkdirSync(release, { recursive: true });

@@ -10,6 +10,8 @@ xcodebuild -quiet -project Tracker.xcodeproj -scheme Tracker -configuration Rele
 
 app="$PWD/Tracker.xcarchive/Products/Applications/Tracker.app"
 plutil -lint "$app/Info.plist"
+test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$1"
+test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$2"
 file "$app/Tracker"
 test -s "$app/index.html"
 test ! -e "$app/_CodeSignature"
