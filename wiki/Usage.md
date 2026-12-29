@@ -225,7 +225,7 @@ reach restricted or be removed on Douyin.
 An administrator sees an **Admin** page in addition to the normal navigation.
 It has four areas: **Users** (accounts, sign-in, cloud backups, two-factor
 reset, and memorial accounts), **Notice** (the site banner), **Donation**
-(the read-only USDT address on TRON, the QR code and the funding split),
+(the read-only USDT address on TRON and its QR code),
 and **System** (storage and server status).
 Destructive writes ask for the admin password again and use a short-lived
 step-up token; a missing or expired token returns `ADMIN_REAUTH_REQUIRED`.

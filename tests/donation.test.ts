@@ -9,22 +9,17 @@ describe('USDT TRC20 捐赠', () => {
         expect([lead, ...middle, tail].join('')).toBe('TQ6jGML67zoGzhGLPQH8QawvNSDiWtTKaS');
     });
 
-    it('按项目和维护者分配全部捐赠', () => {
-        expect(donation.maintainer).toBe('@XiaoXinQwQOvO');
-        expect(donation.projectPercent).toBe(80);
-        expect(donation.maintainerPercent).toBe(20);
-        expect(donation.projectPercent + donation.maintainerPercent).toBe(100);
+    it('公开捐赠信息只包含 USDT 收款地址', () => {
+        expect(Object.keys(donation)).toEqual(['usdt']);
     });
 
     it.each(['README.md', 'docs/README.en.md', 'docs/DONATE.md', 'docs/DONATE.zh-CN.md', 'wiki/_Footer.md'])(
-        '%s 与应用公布同一个地址和分配比例',
+        '%s 与应用公布同一个地址和网络',
         path => {
             const text = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
             expect(text).toContain(donation.usdt);
             expect(text).toContain('TRC20');
-            expect(text).toContain(donation.maintainer);
-            expect(text).toContain(donation.projectPercent + '%');
-            expect(text).toContain(donation.maintainerPercent + '%');
+            expect(text).not.toMatch(/80%.*20%/s);
             expect(text).not.toMatch(/monero|bitcoin|trocador/i);
         },
     );

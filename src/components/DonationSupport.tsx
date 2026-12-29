@@ -4,7 +4,6 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { donation } from '../shared/donation';
 import { copyText } from '../utils/clipboard';
 import { groupDonationAddress } from '../utils/donationAddress';
-import { fill } from '../utils/regimenText';
 import { Check, Copy } from './icons';
 
 const grouped = groupDonationAddress(donation.usdt);
@@ -44,7 +43,7 @@ export default function DonationSupport() {
                 <div className="w-full min-w-0 flex-1 text-start">
                     <h3 className="text-sm font-medium text-[var(--text)]">{t('settings.support.title')}</h3>
                     <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">{t('settings.support.network')}</p>
-                    <div className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--surface-muted)] px-3 py-2">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--surface-muted)] px-3 py-2">
                         <code dir="ltr" className="min-w-0 select-all text-xs leading-5 tabular-nums text-[var(--text-muted)]">
                             <strong className="text-[var(--text)]">{grouped.lead}</strong>
                             {grouped.middle.map((group, i) => (
@@ -66,9 +65,6 @@ export default function DonationSupport() {
                     {copyState === 'failed' && (
                         <p className="field-hint is-error" role="alert">{t('export.copy_failed')}</p>
                     )}
-                    <p className="text-xs leading-5 tabular-nums text-[var(--text-muted)]">
-                        {fill(t('settings.support.split'), donation)}
-                    </p>
                 </div>
             </div>
         </section>

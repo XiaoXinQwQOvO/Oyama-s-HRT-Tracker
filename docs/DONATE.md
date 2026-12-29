@@ -19,9 +19,4 @@ We accept **USDT on TRON (TRC20) only**. Check the network and address before se
 
 In the app, go to **Settings → General → Support** to copy the address or scan the QR code.
 
-## Where the money goes
-
-- **80%** goes to project development and maintenance, including infrastructure, releases and code reviews
-- **20%** goes to [@XiaoXinQwQOvO](https://github.com/XiaoXinQwQOvO)
-
 Thank you. Steady progress and good health to everyone who uses this tool.

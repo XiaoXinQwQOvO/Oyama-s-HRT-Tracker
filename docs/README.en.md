@@ -72,7 +72,7 @@ We accept **USDT on TRON (TRC20) only**. Check the network and address before se
 
 `TQ6jGML67zoGzhGLPQH8QawvNSDiWtTKaS`
 
-We allocate **80%** of donations to project development and maintenance and **20%** to [@XiaoXinQwQOvO](https://github.com/XiaoXinQwQOvO). See [donation details](./DONATE.md).
+See [donation details](./DONATE.md).
 
 # Features
 

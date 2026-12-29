@@ -72,7 +72,7 @@
 
 `TQ6jGML67zoGzhGLPQH8QawvNSDiWtTKaS`
 
-捐赠的 **80%** 用于项目开发与维护，**20%** 分配给 [@XiaoXinQwQOvO](https://github.com/XiaoXinQwQOvO)。详见[捐赠说明](./docs/DONATE.zh-CN.md)。
+详见[捐赠说明](./docs/DONATE.zh-CN.md)。
 
 # 功能
 
