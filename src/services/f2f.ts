@@ -1,4 +1,4 @@
-import { apiEndpoint, apiErrorFrom, apiRequest } from './apiClient';
+import { apiErrorFrom, apiFetch, apiRequest } from './apiClient';
 import type { PasskeyStepUp } from './auth';
 
 const reauthCode = (code: string, passkeyAssertion?: PasskeyStepUp): Record<string, unknown> => {
@@ -80,7 +80,7 @@ export const f2fService = {
         return result.members;
     },
     keyring: async (token: string, cohortId: string) => {
-        const response = await fetch(apiEndpoint(`/api/f2f/cohorts/${cohortId}/keyring`), {
+        const response = await apiFetch(`/api/f2f/cohorts/${cohortId}/keyring`, {
             headers: { Authorization: `Bearer ${token}` },
         });
         if (!response.ok) {

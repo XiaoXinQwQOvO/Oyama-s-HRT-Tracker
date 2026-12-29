@@ -17,6 +17,7 @@ import { timingSafeEqual } from '../security';
 import { consumeWebAuthnChallenge, storeWebAuthnChallenge } from '../webauthnChallenges';
 import { isMemorialAccount, MEMORIAL_MESSAGE } from '../userHelpers';
 import { adminCredentialBinding, signLoginDevicePass, loginDevicePassValid } from '../loginDevice';
+import { createSession } from '../sessionToken';
 import { addToolLoginFields, toolVersionBody } from '../toolApi';
 import { handleHrtService } from '../hrtPairing';
 import { handleF2fService } from '../f2f';
@@ -68,26 +69,14 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
             .run();
         if (Number(inserted.meta?.changes ?? 0) === 0) return jsonError('CONFLICT', 'Username already taken', 409);
 
-        // Issue a session immediately so the user can complete mandatory 2FA setup
-        const sessionId = crypto.randomUUID();
-        const userAgent = (request.headers.get('User-Agent') || 'Unknown').slice(0, 500);
-        const regIP = getClientIP(request, env) ?? 'unknown';
-        await env.DB.prepare('INSERT INTO sessions (id, user_id, device_info, ip) VALUES (?, ?, ?, ?)')
-            .bind(sessionId, id, userAgent, regIP)
-            .run();
-        const regSecret = new TextEncoder().encode(jwtSecret);
-        const regToken = await new SignJWT({ sub: id, username, role: 'user', sid: sessionId })
-            .setProtectedHeader({ alg: 'HS256' })
-            .setIssuedAt()
-            .setExpirationTime('7d')
-            .sign(regSecret);
+        const credentials = await createSession(ctx, { sub: id, username, role: 'user' });
         // A deleted account's misses would otherwise lock the new owner of the name.
         await env.DB.prepare('DELETE FROM login_backoff WHERE account = ?').bind(username.toLowerCase()).run();
         const regDevicePass = await signLoginDevicePass(jwtSecret, username.toLowerCase(), `user:${hashedPassword}`);
         return withSecurityHeaders(
             new Response(
                 JSON.stringify({
-                    token: regToken,
+                    ...credentials,
                     user: { id, username, isAdmin: false },
                     devicePass: regDevicePass,
                 }),
@@ -210,31 +199,16 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
                     ? "INSERT IGNORE INTO users (id, username, password_hash) VALUES ('admin', 'Admin', 'env_managed')"
                     : "INSERT OR IGNORE INTO users (id, username, password_hash) VALUES ('admin', 'Admin', 'env_managed')",
             ).run();
-            // The admin used to be the one token without a session row, which
-            // meant logout and revocation could not touch it until its 1-day
-            // expiry. Give the operator a normal revocable session too.
-            const adminSessionId = crypto.randomUUID();
-            const adminUserAgent = (request.headers.get('User-Agent') || 'Unknown').slice(0, 500);
-            const adminLoginIP = getClientIP(request, env) ?? 'unknown';
-            await env.DB.prepare('INSERT INTO sessions (id, user_id, device_info, ip) VALUES (?, ?, ?, ?)')
-                .bind(adminSessionId, 'admin', adminUserAgent, adminLoginIP)
-                .run();
-            const secret = new TextEncoder().encode(jwtSecret);
-            const token = await new SignJWT({
+            const session = await createSession(ctx, {
                 sub: 'admin',
                 username: 'Admin',
                 role: 'admin',
-                sid: adminSessionId,
                 apw: await adminCredentialBinding(jwtSecret, adminP!),
-            })
-                .setProtectedHeader({ alg: 'HS256' })
-                .setIssuedAt()
-                .setExpirationTime('8h')
-                .sign(secret);
+            });
             await clearMisses();
             const adminDevicePass = await signLoginDevicePass(jwtSecret, account, `admin:${adminP}`);
             const adminBody = {
-                token,
+                ...session,
                 user: { id: 'admin', username: 'Admin', isAdmin: true },
                 devicePass: adminDevicePass,
             };
@@ -340,23 +314,10 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
             }
         }
 
-        // Create session
-        const sessionId = crypto.randomUUID();
-        const userAgent = (request.headers.get('User-Agent') || 'Unknown').slice(0, 500);
-        const loginIP = getClientIP(request, env) ?? 'unknown';
-        await env.DB.prepare('INSERT INTO sessions (id, user_id, device_info, ip) VALUES (?, ?, ?, ?)')
-            .bind(sessionId, user.id, userAgent, loginIP)
-            .run();
-
-        const secret = new TextEncoder().encode(jwtSecret);
-        const token = await new SignJWT({ sub: user.id, username: user.username, role: 'user', sid: sessionId })
-            .setProtectedHeader({ alg: 'HS256' })
-            .setIssuedAt()
-            .setExpirationTime('7d')
-            .sign(secret);
+        const session = await createSession(ctx, { sub: user.id, username: user.username, role: 'user' });
         await clearMisses();
         const loginResp: Record<string, any> = {
-            token,
+            ...session,
             user: { id: user.id, username: user.username, isAdmin: false },
             devicePass: await signLoginDevicePass(jwtSecret, account, `user:${user.password_hash}`),
             // The only moment the server sees the plaintext of an existing
@@ -572,23 +533,7 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
             return jsonError('ACCOUNT_MEMORIAL', MEMORIAL_MESSAGE, 403);
         }
 
-        const sessionId = crypto.randomUUID();
-        const userAgent = (request.headers.get('User-Agent') || 'Unknown').slice(0, 500);
-        const loginIP = clientIP ?? 'unknown';
-        await env.DB.prepare('INSERT INTO sessions (id, user_id, device_info, ip) VALUES (?, ?, ?, ?)')
-            .bind(sessionId, userRow.id, userAgent, loginIP)
-            .run();
-
-        const jwtToken = await new SignJWT({
-            sub: userRow.id,
-            username: userRow.username,
-            role: 'user',
-            sid: sessionId,
-        })
-            .setProtectedHeader({ alg: 'HS256' })
-            .setIssuedAt()
-            .setExpirationTime('7d')
-            .sign(secret);
+        const session = await createSession(ctx, { sub: userRow.id, username: userRow.username, role: 'user' });
         // A passkey proves the owner as well as a password does: clear the
         // account's failed sign-ins and mark this device as one it uses,
         // so a later password sign-in here is not held back by a lock.
@@ -598,13 +543,13 @@ export async function handleAuthRoute(ctx: RequestContext, jwtSecret: string): P
         return withSecurityHeaders(
             new Response(
                 JSON.stringify({
-                    token: jwtToken,
+                    ...session,
                     user: { id: userRow.id, username: userRow.username, isAdmin: false },
                     devicePass: passkeyDevicePass,
                 }),
                 {
                     status: 200,
-                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
                 },
             ),
         );

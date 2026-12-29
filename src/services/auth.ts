@@ -1,5 +1,7 @@
 import { getPasskey, type Enrollment, type Assertion } from './passkeys';
 import { ApiError, apiFetch, apiErrorFrom } from './apiClient';
+import type { SessionCredentials } from './sessionRenewal';
+export { sessionIdFromToken } from './sessionRenewal';
 
 export interface User {
     id: string;
@@ -7,8 +9,7 @@ export interface User {
     isAdmin?: boolean;
 }
 
-export interface AuthResponse {
-    token: string;
+export interface AuthResponse extends SessionCredentials {
     user: User;
     /** Lets this device sign in to the account while it is locked by someone else's wrong guesses. */
     devicePass?: string;
@@ -81,27 +82,17 @@ export interface PasskeyStepUp {
     credential: object;
 }
 
-/**
- * Read the `sid` claim out of a session token. Signing out has to name the
- * session row it wants destroyed, and reading it from the token rather than
- * from the login response means tokens minted before this shipped can be
- * revoked too. Nothing here trusts the value — the worker still scopes the
- * delete to the authenticated user.
- */
-export function sessionIdFromToken(token: string | null): string | null {
-    if (!token) return null;
-    try {
-        const payload = token.split('.')[1];
-        if (!payload) return null;
-        const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-        const claims = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
-        return typeof claims?.sid === 'string' ? claims.sid : null;
-    } catch {
-        return null;
-    }
-}
-
 export const authService = {
+    async renewSession(token: string): Promise<SessionCredentials> {
+        const res = await apiFetch('/api/user/sessions/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ refreshToken: localStorage.getItem('auth_refresh') }),
+        });
+        if (!res.ok) throw await apiErrorFrom(res);
+        return (await res.json()) as SessionCredentials;
+    },
+
     async login(username: string, password: string, totpCode?: string, backupCode?: string): Promise<AuthResponse> {
         const body: {
             username: string;

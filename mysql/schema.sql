@@ -18,6 +18,7 @@ CREATE TABLE sessions (
     user_id VARCHAR(64) NOT NULL,
     created_at BIGINT NOT NULL DEFAULT (UNIX_TIMESTAMP()),
     last_used_at BIGINT NOT NULL DEFAULT (UNIX_TIMESTAMP()),
+    expires_at BIGINT,
     device_info TEXT,
     ip TEXT,
     INDEX (user_id)

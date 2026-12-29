@@ -34,8 +34,9 @@
  * and foreground/poll syncs are floored at one a minute.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrorCode } from '../services/apiClient';
+import { sameSession, sessionIdFromToken } from '../services/sessionRenewal';
 import { cloudService } from '../services/cloud';
 import { CLOUD_KEY_CHANGED_EVENT, hasCloudKey, prepareCloudPayload, readCloudBackup } from '../utils/cloudBackup';
 import { fingerprintState, hasContent, mergeSyncStates, normalizeSyncState, SyncState } from '../utils/syncMerge';
@@ -189,6 +190,8 @@ export const useCloudSync = ({
     applyRemoteRef.current = applyRemote;
     const tokenRef = useRef(token);
     tokenRef.current = token;
+    // A renewed credential belongs to the same sync run and revision.
+    const session = useMemo(() => sessionIdFromToken(token) ?? token, [token]);
     const userIdRef = useRef(userId);
     userIdRef.current = userId;
     const activeRef = useRef(false);
@@ -229,7 +232,7 @@ export const useCloudSync = ({
      */
     const stillCurrent = useCallback(
         (account: string, authToken: string, force = false): boolean =>
-            (force || activeRef.current) && userIdRef.current === account && tokenRef.current === authToken,
+            (force || activeRef.current) && userIdRef.current === account && sameSession(authToken, tokenRef.current),
         [],
     );
 
@@ -483,22 +486,22 @@ export const useCloudSync = ({
         lastSyncAttemptRef.current = 0;
         rerunRef.current = false;
         lastErrorCodeRef.current = null;
-        if (!token || !userId) {
+        if (!session || !userId) {
             setState({ status: 'off', lastSyncedAt: null, errorCode: null });
         } else {
             setState({ status: enabled ? 'idle' : 'off', lastSyncedAt: null, errorCode: null });
         }
-    }, [token, userId, enabled]);
+    }, [session, userId, enabled]);
 
     // --- Sign-in / re-enable: reconcile before anything else touches the cloud ---
     useEffect(() => {
-        if (!token || !userId || !enabled || !ready) return;
+        if (!session || !userId || !enabled || !ready) return;
         void runSync();
-    }, [token, userId, enabled, ready, runSync]);
+    }, [session, userId, enabled, ready, runSync]);
 
     // --- Foreground, reconnect, unlock, and a slow poll ---
     useEffect(() => {
-        if (!token || !userId || !enabled || !ready) return;
+        if (!session || !userId || !enabled || !ready) return;
 
         const syncIfDue = () => {
             if (Date.now() - lastSyncAttemptRef.current < MIN_SYNC_INTERVAL_MS) return;
@@ -525,7 +528,7 @@ export const useCloudSync = ({
             window.removeEventListener('focus', onVisibility);
             window.removeEventListener('online', onOnline);
         };
-    }, [token, userId, enabled, ready, runSync]);
+    }, [session, userId, enabled, ready, runSync]);
 
     // --- A key arriving on this device ---
     // Separate from the effect above because it must run with auto-sync *off*
@@ -533,7 +536,7 @@ export const useCloudSync = ({
     // can leave the status on `locked`; unlocking then has to clear that, or the
     // Account page keeps offering to unlock something already unlocked.
     useEffect(() => {
-        if (!token || !userId || !ready) return;
+        if (!session || !userId || !ready) return;
         const onKeyChange = () => {
             // Sign-out clears the key through the same event — that is a lock,
             // not an unlock, and the effect above it has already reset the state.
@@ -547,7 +550,7 @@ export const useCloudSync = ({
         };
         window.addEventListener(CLOUD_KEY_CHANGED_EVENT, onKeyChange);
         return () => window.removeEventListener(CLOUD_KEY_CHANGED_EVENT, onKeyChange);
-    }, [token, userId, enabled, ready, runSync]);
+    }, [session, userId, enabled, ready, runSync]);
 
     // --- Local edits: debounced push ---
     // Depends only on the data, never on auth or the toggle. Including those

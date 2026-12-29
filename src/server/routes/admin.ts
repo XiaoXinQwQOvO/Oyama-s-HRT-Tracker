@@ -6,7 +6,7 @@ import { timingSafeEqual } from '../security';
 import { validateUsername, validatePassword, reservedForAdmin } from '../validation';
 import { isMemorialAccount, logDeletion, renameUser } from '../userHelpers';
 import { readSmallJsonBody } from '../requestInput';
-import { LIVE_SESSION_SQL } from './sessions';
+import { LIVE_SESSION_SQL } from '../sessionToken';
 import { MAX_NOTICE_BODY, NOTICE_COLUMNS, NOTICE_LANGS, type SiteNoticeRow, serializeNotice } from '../notice';
 import { donation } from '../../shared/donation';
 
@@ -464,16 +464,8 @@ export async function handleAdminRoute(ctx: RequestContext, payload: any): Promi
         const passVal = validatePassword(newPassword);
         if (!passVal.valid) return jsonError('INVALID_REQUEST', passVal.error!, 400);
         const hashedPassword = await bcrypt.hash(newPassword, 10);
-        // An admin reset is the operator's answer to "someone is in my
-        // account", so it has to evict whoever currently holds a session on
-        // it. Without this the intruder's 7-day JWT kept passing the session
-        // lookup in the middleware, and every request it made refreshed
-        // last_used_at so the idle timeout never fired either — the one
-        // recovery path an operator has left the foothold in place. The
-        // self-service change already does this, and so does the 2FA reset
-        // below. The batch below deletes the target user's sessions; the
-        // admin now has a real session row and is subject to the same
-        // middleware lookup as everyone else.
+        // An admin reset must revoke existing sessions so a compromised
+        // account cannot be accessed or renewed with the old credentials.
         // Counted before the batch — D1 exposes no portable per-statement
         // row count, and the admin UI reports what was removed.
         const sessRow = await env.DB.prepare(

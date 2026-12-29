@@ -1,3 +1,5 @@
+import { currentSessionToken } from './sessionRenewal';
+
 // Event broadcast when the server reports that the current session is no
 // longer valid (expired JWT, idle-revoked session, or signed-out elsewhere).
 // AuthContext listens for this to clear the stale session and prompt re-login,
@@ -92,7 +94,7 @@ export async function apiRequest<T>(
     const response = await fetch(apiEndpoint(path), {
         method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
         headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${currentSessionToken(token)}`,
             ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
@@ -118,11 +120,21 @@ export async function apiRequest<T>(
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const target =
         typeof input === 'string' && input.startsWith('/') && !input.startsWith('//') ? apiEndpoint(input) : input;
-    const res = await fetch(target, init);
-    if (res.status === 401 && res.headers.get('X-Session-Invalid') === '1') {
-        if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-        }
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    const auth = headers.get('Authorization');
+    const sent = auth?.startsWith('Bearer ') ? currentSessionToken(auth.slice(7)) : null;
+    if (sent) headers.set('Authorization', `Bearer ${sent}`);
+    const res = await fetch(target, { ...init, headers });
+    // A delayed 401 from before renewal or an account switch cannot sign
+    // out the session which replaced it.
+    if (
+        res.status === 401 &&
+        res.headers.get('X-Session-Invalid') === '1' &&
+        typeof window !== 'undefined' &&
+        sent &&
+        sent === localStorage.getItem('auth_token')
+    ) {
+        window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     return res;
 }

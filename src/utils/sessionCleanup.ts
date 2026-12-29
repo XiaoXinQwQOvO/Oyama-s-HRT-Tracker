@@ -9,5 +9,6 @@ export interface SessionStorageLike {
  */
 export const clearSessionStorage = (storage: SessionStorageLike): void => {
     storage.removeItem('auth_token');
+    storage.removeItem('auth_refresh');
     storage.removeItem('auth_user');
 };

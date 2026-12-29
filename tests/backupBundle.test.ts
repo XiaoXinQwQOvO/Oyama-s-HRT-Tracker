@@ -187,6 +187,7 @@ const seed = (): MemoryStorage => {
     storage.setItem('app-onboarded', 'true');
     storage.setItem('site-notice-dismissed', 'true');
     storage.setItem('auth_token', 'synthetic-token');
+    storage.setItem('auth_refresh', 'synthetic-refresh');
     storage.setItem('weak_password', 'synthetic-password');
     storage.setItem('login_device_passes', 'synthetic-passes');
     storage.setItem('enc_key', 'synthetic-key');
@@ -262,6 +263,7 @@ describe('complete backup bundle data layer', () => {
         const serialized = JSON.stringify(bundle);
         for (const forbidden of [
             'auth_token',
+            'auth_refresh',
             'weak_password',
             'login_device_passes',
             'enc_key',
@@ -305,6 +307,7 @@ describe('complete backup bundle data layer', () => {
         expect(result.preferences).toEqual(bundle.preferences);
         expect(target.getItem('app-auto-backup')).toBeNull();
         expect(target.getItem('auth_token')).toBeNull();
+        expect(target.getItem('auth_refresh')).toBeNull();
     });
 
     it('rejects string and malformed Supply.pack without writing that category', () => {
@@ -523,11 +526,13 @@ describe('complete backup bundle data layer', () => {
         imported.preferences = {
             ...imported.preferences,
             auth_token: 'synthetic-token',
+            auth_refresh: 'synthetic-refresh',
             'app-auto-backup': true,
         } as CompleteBackupBundle['preferences'];
         const target = new MemoryStorage();
         const result = mergeCompleteBackupBundleToStorage(imported, context(target));
         expect(result.preferences).not.toHaveProperty('auth_token');
+        expect(result.preferences).not.toHaveProperty('auth_refresh');
         expect(result.preferences).not.toHaveProperty('app-auto-backup');
         expect(target.getItem('auth_token')).toBeNull();
         expect(target.getItem('app-auto-backup')).toBeNull();
@@ -537,6 +542,7 @@ describe('complete backup bundle data layer', () => {
         const bundle = build(seed());
         const serialized = JSON.stringify(bundle);
         expect(serialized).not.toContain('synthetic-token');
+        expect(serialized).not.toContain('synthetic-refresh');
         expect(serialized).not.toContain('synthetic-password');
         expect(serialized).not.toContain('synthetic-passes');
         expect(serialized).not.toContain('synthetic-key');

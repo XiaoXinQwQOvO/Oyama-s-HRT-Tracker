@@ -13,6 +13,7 @@ const noDb = new Proxy(
     {},
     {
         get(_target, property) {
+            if (property === 'dialect') return 'mysql';
             if (property === 'prepare') {
                 return (sql: string) => {
                     if (sql.includes('webauthn_challenges')) {

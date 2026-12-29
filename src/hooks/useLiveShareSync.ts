@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DoseEvent, HRTMode, SimulationResult } from '../domain';
 import { buildSharedDosageSnapshot } from '../services/shareSnapshot';
+import { sessionIdFromToken } from '../services/sessionRenewal';
 import {
     LIVE_SHARES_CHANGED_EVENT,
     sealSnapshotForLink,
@@ -84,6 +85,11 @@ export const useLiveShareSync = ({
     calibrationFn,
 }: LiveShareSyncOptions): void => {
     const [targets, setTargets] = useState<LiveTargets>(NO_TARGETS);
+    const session = useMemo(() => sessionIdFromToken(authToken) ?? authToken, [authToken]);
+    const tokenRef = useRef(authToken);
+    useEffect(() => {
+        tokenRef.current = authToken;
+    }, [authToken]);
     const hasLiveShare = targets.encrypted.length > 0;
     const [refreshTick, setRefreshTick] = useState(0);
     const baselineSnapshotRef = useRef<ReturnType<typeof buildSharedDosageSnapshot> | null>(null);
@@ -101,6 +107,7 @@ export const useLiveShareSync = ({
         baselineSnapshotRef.current = dataReady ? snapshot : null;
         pendingSnapshotRef.current = null;
         setTargets(NO_TARGETS);
+        const authToken = tokenRef.current;
         if (!authToken || !dataReady) return;
 
         let cancelled = false;
@@ -147,7 +154,7 @@ export const useLiveShareSync = ({
         // snapshot is deliberately captured only when a new account/mode
         // becomes ready. Later snapshot changes are queued below.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [authToken, mode, dataReady]);
+    }, [session, mode, dataReady]);
 
     useEffect(() => {
         if (!dataReady || !baselineSnapshotRef.current) return;
@@ -155,6 +162,7 @@ export const useLiveShareSync = ({
     }, [dataReady, snapshot]);
 
     useEffect(() => {
+        const authToken = tokenRef.current;
         if (!authToken || !hasLiveShare || !dataReady || !pendingSnapshotRef.current) return;
 
         const snapshotToSync = pendingSnapshotRef.current;
@@ -200,5 +208,5 @@ export const useLiveShareSync = ({
             if (timer !== null) window.clearTimeout(timer);
             controller.abort();
         };
-    }, [authToken, dataReady, hasLiveShare, targets, mode, refreshTick, snapshot]);
+    }, [session, dataReady, hasLiveShare, targets, mode, refreshTick, snapshot]);
 };

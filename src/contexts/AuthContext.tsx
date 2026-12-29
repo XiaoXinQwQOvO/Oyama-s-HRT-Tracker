@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import {
     authService,
     User,
@@ -14,6 +14,7 @@ import { clearAccountHealthData } from '../utils/backupState';
 import { endOthersReminders, turnRemindersOff } from '../services/reminders';
 import { rewrapLiveShareKeys } from '../services/sharing';
 import { UNAUTHORIZED_EVENT } from '../services/apiClient';
+import { storeSessionCredentials, watchSessionRenewal } from '../services/sessionRenewal';
 import { useDialog } from './DialogContext';
 import { useTranslation } from './LanguageContext';
 
@@ -69,6 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { t } = useTranslation();
     const [user, setUser] = useState<User | null>(null);
     const [token, setToken] = useState<string | null>(localStorage.getItem('auth_token'));
+    const sessionId = useMemo(() => sessionIdFromToken(token), [token]);
     // Remembered across reloads until the password changes or the user signs out.
     const [weakPassword, setWeakPassword] = useState(() => localStorage.getItem('weak_password') === '1');
     const markWeakPassword = (weak: boolean) => {
@@ -83,6 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     useEffect(() => {
+        if (user) return;
         const storedUser = localStorage.getItem('auth_user');
         if (token && storedUser) {
             try {
@@ -95,14 +98,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 void logout({ keepRecords: true });
             }
         }
-    }, [token]);
+    }, [token, user]);
 
     const login = async (username: string, password: string, totpCode?: string, backupCode?: string) => {
         const data = await authService.login(username, password, totpCode, backupCode);
         setToken(data.token);
         setUser(data.user);
         void endOthersReminders(data.user.id);
-        localStorage.setItem('auth_token', data.token);
+        storeSessionCredentials(data);
         localStorage.setItem('auth_user', JSON.stringify(data.user));
         rememberDevicePass(username, data.devicePass);
         await deriveAndCacheCloudKey(password, data.user.id);
@@ -120,7 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setToken(data.token);
         setUser(data.user);
         void endOthersReminders(data.user.id);
-        localStorage.setItem('auth_token', data.token);
+        storeSessionCredentials(data);
         localStorage.setItem('auth_user', JSON.stringify(data.user));
         rememberDevicePass(data.user.username, data.devicePass);
         // A passkey proves who you are; it does not hand this device the
@@ -138,7 +141,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setToken(data.token);
         setUser(data.user);
         void endOthersReminders(data.user.id);
-        localStorage.setItem('auth_token', data.token);
+        storeSessionCredentials(data);
         localStorage.setItem('auth_user', JSON.stringify(data.user));
         rememberDevicePass(username, data.devicePass);
         markWeakPassword(false);
@@ -161,13 +164,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const logout = async (opts?: { keepRecords?: boolean }) => {
-        // Signing out is the one action a user takes precisely because they want
-        // the credential to stop working, and it used to be local-only: the
-        // session row survived, so the 7-day JWT kept passing the worker's
-        // middleware and every request refreshed last_used_at, meaning the idle
-        // timeout never fired either. Anyone who had copied the token out of
-        // localStorage kept the account for a week. Best effort — a failed
-        // request must never trap the user in a signed-in UI.
+        // Revoke the session so copies of its tokens cannot keep working or
+        // renew. A failed request must still allow signing out locally.
         const currentToken = localStorage.getItem('auth_token');
         const sid = sessionIdFromToken(currentToken);
         if (currentToken && sid) {
@@ -202,6 +200,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.addEventListener(UNAUTHORIZED_EVENT, handler);
         return () => window.removeEventListener(UNAUTHORIZED_EVENT, handler);
     }, []);
+
+    useEffect(() => {
+        const stored = localStorage.getItem('auth_token');
+        if (stored && sessionId && sessionIdFromToken(stored) === sessionId) {
+            return watchSessionRenewal(stored, authService.renewSession, setToken, () => {
+                // Another tab ended or replaced the session. Leave its storage intact.
+                setToken(null);
+                setUser(null);
+                setWeakPassword(false);
+            });
+        }
+    }, [sessionId]);
 
     const updateProfile = async (username: string) => {
         if (!token) return;

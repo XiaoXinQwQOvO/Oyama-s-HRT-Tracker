@@ -32,6 +32,7 @@ import {
 import { logDeletion } from './userHelpers';
 import { handlePublicRoutes } from './routes/public';
 import { handleSessionsRoute } from './routes/sessions';
+import { LEGACY_IDLE_TIMEOUT_SECONDS, LIVE_SESSION_SQL } from './sessionToken';
 import { handleTwoFactorRoute } from './routes/twoFactor';
 import { handlePasskeysRoute } from './routes/passkeys';
 import { handleAdminRoute } from './routes/admin';
@@ -267,24 +268,6 @@ function getValidatedJWTSecret(env: Env): string {
 // drifted from one another (rate_limits and users.totp_last_step existed only
 // here). Cloudflare 版本使用 `wrangler d1 migrations apply` 初始化数据库。
 // MySQL 部署时单独导入 mysql/schema.sql。
-
-// --- Sessions ---
-// Revoke sessions left idle beyond this window (seconds). Shorter than the
-// 7-day JWT lifetime so inactivity caps how long a stolen token survives.
-const SESSION_IDLE_TIMEOUT_SECONDS = 3 * 24 * 60 * 60; // 3 days
-/** Lifetime of the JWTs minted below (`setExpirationTime('7d')`), in seconds. */
-const SESSION_JWT_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
-
-/**
- * SQL for "this session can still be presented": its token has not expired
- * and it has not gone idle. A row that fails either is dead whether or not a
- * request has come along to notice — the middleware only deletes a session
- * when its own token shows up, so a token that simply expires leaves its row
- * behind. The Sessions page used to list those as devices still signed in,
- * and the admin "sessions revoked" count included them. The cron below sweeps
- * them; this predicate keeps the reads honest in between.
- */
-const LIVE_SESSION_SQL = `created_at > ?1 - ${SESSION_JWT_LIFETIME_SECONDS} AND last_used_at > ?1 - ${SESSION_IDLE_TIMEOUT_SECONDS}`;
 
 // --- Site notice ---
 // One row, id 1: there is only ever one banner. Taking a notice down blanks the
@@ -576,8 +559,8 @@ export default {
                 const userId = payload.sub as string;
 
                 // The operator password is env-only, so a stolen admin token
-                // would otherwise outlive a password rotation until its eight
-                // hour expiry. Re-derive the binding on every request and drop
+                // would otherwise outlive a password rotation until it expires.
+                // Re-derive the binding on every request and drop
                 // the session when ADMIN_PASSWORD no longer matches.
                 if (payload.role === 'admin') {
                     const adminPassword = env.ADMIN_PASSWORD;
@@ -593,24 +576,22 @@ export default {
                 // and revocation actually end an admin token's life.
                 if (sessionId) {
                     const session = (await env.DB.prepare(
-                        'SELECT last_used_at FROM sessions WHERE id = ? AND user_id = ?',
+                        'SELECT last_used_at, expires_at FROM sessions WHERE id = ? AND user_id = ?',
                     )
                         .bind(sessionId, userId)
                         .first()) as any;
-                    if (!session) {
+                    const nowTs = Math.floor(Date.now() / 1000);
+                    if (!session || (session.expires_at != null && session.expires_at <= nowTs)) {
                         return sessionInvalid('Session expired or revoked');
                     }
-                    const nowTs = Math.floor(Date.now() / 1000);
                     const lastUsed = session.last_used_at ?? nowTs;
-                    // Idle timeout: a session unused beyond the window is revoked, even
-                    // though the JWT itself may still be within its 7-day lifetime. This
-                    // shrinks the window a stolen token stays usable on a dormant account.
-                    if (nowTs - lastUsed > SESSION_IDLE_TIMEOUT_SECONDS) {
+                    // Rolling sessions remain usable until their explicit expiry.
+                    if (session.expires_at == null && nowTs - lastUsed >= LEGACY_IDLE_TIMEOUT_SECONDS) {
                         ctx.waitUntil(env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(sessionId).run());
                         return sessionInvalid('Session expired due to inactivity');
                     }
-                    // Lazy last_used_at update (only if >5 min stale)
-                    if (nowTs - lastUsed > 300) {
+                    // The renewal route updates last use and expiry together.
+                    if (nowTs - lastUsed > 300 && url.pathname !== '/api/user/sessions/refresh') {
                         ctx.waitUntil(
                             env.DB.prepare('UPDATE sessions SET last_used_at = ? WHERE id = ?')
                                 .bind(nowTs, sessionId)
@@ -697,9 +678,7 @@ export default {
                 }
 
                 // --- Tool API (authenticated) ---
-                // Auth, session revocation and the idle timeout above are the
-                // same ones the website uses; the namespace only adds the
-                // storage shapes the CLI speaks.
+                // The tool namespace shares the session checks above.
                 if (url.pathname.startsWith('/api/tool/v1/')) {
                     if (!(await hrtDeviceMatchesToken(request, env, userId, payload))) {
                         return sessionInvalid('Device revoked');
@@ -823,8 +802,7 @@ export default {
                         shareJson,
                         sessionInvalid,
                     ),
-                    userId,
-                    sessionId ?? null,
+                    payload,
                 );
                 if (sessionsResponse) return sessionsResponse;
 
@@ -932,9 +910,7 @@ export default {
         ctx.waitUntil(
             (async () => {
                 const now = Math.floor(Date.now() / 1000);
-                // Sessions whose token has expired or that have gone idle. The request
-                // middleware only removes a session when its own token is presented, so
-                // the ones that are simply never used again would otherwise stay forever.
+                // Reclaim expired sessions even when the device never comes back.
                 try {
                     const res = await env.DB.prepare(`DELETE FROM sessions WHERE NOT (${LIVE_SESSION_SQL})`)
                         .bind(now)

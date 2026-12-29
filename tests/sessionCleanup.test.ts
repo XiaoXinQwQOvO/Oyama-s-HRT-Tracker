@@ -31,13 +31,14 @@ describe('local session cleanup', () => {
             nsFor('user-1', 'weight'),
         ];
         const otherKeys = [modeKeyFor('user-2', 'transfem', 'events'), nsFor('local', 'events')];
-        for (const key of ['auth_token', 'auth_user', ...healthKeys, ...otherKeys]) {
+        for (const key of ['auth_token', 'auth_refresh', 'auth_user', ...healthKeys, ...otherKeys]) {
             storage.setItem(key, 'value');
         }
 
         clearSessionStorage(storage);
 
         expect(storage.has('auth_token')).toBe(false);
+        expect(storage.has('auth_refresh')).toBe(false);
         expect(storage.has('auth_user')).toBe(false);
         expect(healthKeys.every(key => storage.getItem(key) === 'value')).toBe(true);
         expect(otherKeys.every(key => storage.getItem(key) === 'value')).toBe(true);
