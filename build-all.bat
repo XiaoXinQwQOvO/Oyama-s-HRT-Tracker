@@ -16,12 +16,13 @@ if not exist "node_modules\@tauri-apps\cli\tauri.js" (
     call npm.cmd ci --include=dev --no-audit --no-fund
     if errorlevel 1 goto finish
 )
+echo 正在并行构建 Linux x64 服务端、Android、iOS、macOS 和 Windows
 node scripts\build-all.mjs
 
 :finish
 set "result=%errorlevel%"
 if "%result%"=="0" (
-    echo 全部客户端已生成，输出目录 "%~dp0release"
+    echo 五个平台的构建已完成，输出目录 "%~dp0release"
 ) else (
     echo 构建失败，版本号未递增。请查看上方错误后重试
 )

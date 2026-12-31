@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
     copyFileSync,
     cpSync,
@@ -13,25 +14,29 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
-import { buildOnMac } from './mac-builder.mjs';
 import { buildVersion } from './build-version.mjs';
 
 const { version, next, advance } = buildVersion();
 const work = mkdtempSync(join(tmpdir(), 'clients-'));
 const desktop = join(work, 'desktop');
+const mac = join(work, 'macos');
 const output = join(work, 'release');
 const prefix = 'HRT-Tracker-' + version;
 const files = {
+    linux: 'hrt-tracker-linux-x64',
     apk: prefix + '.apk',
     ipa: prefix + '-unsigned.ipa',
     exe: prefix + '-windows-x64.exe',
     msi: prefix + '-windows-x64.msi',
     dmg: prefix + '-macos-universal.dmg',
 };
-const json = file => JSON.parse(readFileSync(file, 'utf8'));
-const config = json('src-tauri/tauri.conf.json');
-const cli = json('node_modules/@tauri-apps/cli/package.json').version;
-const run = (command, args, options) => execFileSync(command, args, { stdio: 'inherit', ...options });
+const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+
+async function run(command, args, options) {
+    const child = spawn(command, args, { stdio: 'inherit', windowsHide: true, ...options });
+    const [code, signal] = await once(child, 'close');
+    if (code !== 0) throw new Error(`${command} 退出，返回 ${signal || code}`);
+}
 
 async function prepareDesktop() {
     // 两个桌面端使用同一份前端。构建机只收到静态资源和编译所需的 Rust 文件。
@@ -43,18 +48,20 @@ async function prepareDesktop() {
     delete config.build.beforeBuildCommand;
     config.bundle.useLocalToolsDir = true;
     writeFileSync(join(desktop, 'src-tauri/tauri.conf.json'), JSON.stringify(config));
+    // 上传 Mac 工程时，Windows 的 Tauri 构建会在自己的目录内生成文件。
+    cpSync(desktop, mac, { recursive: true });
     writeFileSync(
-        join(desktop, 'build-macos.sh'),
+        join(mac, 'build-macos.sh'),
         readFileSync('scripts/build-macos.sh', 'utf8').replaceAll('\r\n', '\n'),
     );
 }
 
-function buildWindows() {
+async function buildWindows() {
     const target = join(tmpdir(), 'windows-target');
     const cache = join(process.env.LOCALAPPDATA, 'tauri/WixTools314');
     const wix = join(target, '.tauri/WixTools314');
     if (!existsSync(wix) && existsSync(cache)) cpSync(cache, wix, { recursive: true });
-    run(process.execPath, [resolve('node_modules/@tauri-apps/cli/tauri.js'), 'build', '--ci', '--bundles', 'msi'], {
+    await run(process.execPath, [resolve('node_modules/@tauri-apps/cli/tauri.js'), 'build', '--ci', '--bundles', 'msi'], {
         cwd: desktop,
         env: {
             ...process.env,
@@ -69,7 +76,7 @@ function buildWindows() {
         join(release, 'bundle/msi', `${config.productName}_${version}_x64_en-US.msi`),
         join(output, files.msi),
     );
-    run(
+    await run(
         'powershell.exe',
         [
             '-NoProfile',
@@ -99,26 +106,45 @@ function buildWindows() {
     );
 }
 
-function buildMobile() {
-    const env = { ...process.env, HRT_RELEASE_DIR: output };
+function buildAndroid(env) {
     if (!env.HRT_KEYSTORE && !env.HRT_STORE_PASS && !env.HRT_SIGNING_CREDENTIAL) {
         env.HRT_SIGNING_CREDENTIAL = resolve('../SaltDX/.signing/SaltDXMobile/android.credential.xml');
     }
-    console.log('[3/4] Android APK');
-    run(process.execPath, ['mobile/android.mjs'], { env });
-    console.log('[4/4] iOS 未签名 IPA');
-    run(process.execPath, ['mobile/ios.mjs'], { env: { ...process.env, HRT_RELEASE_DIR: output } });
+    return run(process.execPath, ['mobile/android.mjs'], { env });
 }
 
 try {
-    console.log('正在构建客户端 ' + version);
+    console.log('正在构建 HRT Tracker ' + version);
     mkdirSync(output);
-    await prepareDesktop();
-    console.log('[1/4] macOS 通用 DMG');
-    buildOnMac(desktop, `bash build-macos.sh ${version} ${cli}`, 'Tracker.dmg', join(output, files.dmg));
-    console.log('[2/4] Windows x64 EXE 和 MSI');
-    buildWindows();
-    buildMobile();
+    // 先保存环境，让 Linux 内嵌网页沿用独立构建时的 API 地址。
+    const env = { ...process.env, HRT_RELEASE_DIR: output };
+    const desktopReady = prepareDesktop();
+    const jobs = {
+        'Linux x64': run('cmd.exe', ['/d', '/c', 'npm.cmd', 'run', 'build:linux-x64'], { env }),
+        'Android APK': buildAndroid({ ...env }),
+        'iOS 未签名 IPA': run(process.execPath, ['mobile/ios.mjs'], { env }),
+        'macOS 通用 DMG': desktopReady.then(() =>
+            run(process.execPath, ['scripts/build-macos.mjs', mac, version, join(output, files.dmg)]),
+        ),
+        'Windows x64 EXE 和 MSI': desktopReady.then(buildWindows),
+    };
+
+    // 即使某个平台失败，也要等其他进程退出后才能清理临时目录。
+    const platforms = Object.keys(jobs);
+    const results = await Promise.allSettled(
+        platforms.map(async name => {
+            await jobs[name];
+            console.log(`[${name}] 构建完成`);
+        }),
+    );
+    const failures = [];
+    for (const [i, name] of platforms.entries()) {
+        if (results[i].status === 'rejected') {
+            console.error(`[${name}]`, results[i].reason);
+            failures.push(name);
+        }
+    }
+    if (failures.length) throw new Error('构建失败的平台为 ' + failures.join('、'));
 
     // 始终只发布本轮生成的文件，保留 release 内原有的 .env 和历史版本。
     for (const name of Object.values(files)) {

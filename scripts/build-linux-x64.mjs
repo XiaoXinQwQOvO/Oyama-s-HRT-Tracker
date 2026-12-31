@@ -5,7 +5,8 @@ import { join, relative, resolve, sep } from 'node:path';
 import { build as bundle } from 'esbuild';
 import { build as buildWeb } from 'vite';
 
-const output = resolve('release/hrt-tracker-linux-x64');
+const release = resolve(process.env.HRT_RELEASE_DIR || 'release');
+const output = join(release, 'hrt-tracker-linux-x64');
 const scratch = process.platform === 'win32' ? 'E:/agent临时文件/Oyama-s-HRT-Tracker-main' : tmpdir();
 mkdirSync(scratch, { recursive: true });
 const work = mkdtempSync(join(scratch, 'hrt-linux-x64-'));
@@ -52,7 +53,7 @@ try {
         const file = join(entry.parentPath, entry.name);
         assets['dist/' + relative(web, file).split(sep).join('/')] = file;
     }
-    mkdirSync('release', { recursive: true });
+    mkdirSync(release, { recursive: true });
     writeFileSync(
         config,
         JSON.stringify({
