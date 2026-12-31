@@ -11,6 +11,7 @@ type Service = typeof import('../src/services/reminders');
 interface Subscription {
     endpoint: string;
     options: { applicationServerKey: ArrayBuffer };
+    toJSON: () => PushSubscriptionJSON;
     unsubscribe: () => Promise<boolean>;
 }
 
@@ -65,13 +66,16 @@ beforeEach(async () => {
             (subscription = {
                 endpoint: `https://fcm.googleapis.com/fcm/send/${++made}`,
                 options: { applicationServerKey: applicationServerKey.slice().buffer },
+                toJSON: () => ({ keys: { p256dh: KEY_1, auth: Buffer.alloc(16, 8).toString('base64url') } }),
                 unsubscribe: async () => {
                     subscription = null;
                     return true;
                 },
             }),
     };
-    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager }) } });
+    vi.stubGlobal('navigator', {
+        serviceWorker: { getRegistration: async () => ({ pushManager, getNotifications: async () => [] }) },
+    });
     vi.stubGlobal('caches', {
         open: async () => ({ put: async (_url: string, text: Response) => void kept.push(await text.json()) }),
         delete: async () => true,
@@ -97,12 +101,51 @@ const offline = () => {
 const from = (times: number[], owner = 'local', current = () => true) => ({
     owner,
     words,
-    times: () => times,
+    schedule: () => ({ times }),
     current,
 });
 const sync = (times: number[], owner?: string) => service.syncReminders(from(times, owner));
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const methods = () => sent.map(s => s.method);
+
+describe('device notifications', () => {
+    it('asks only on activation, schedules offline and clears when switching accounts', async () => {
+        const postMessage = vi.fn(async (_request: object) => 'ok');
+        Object.assign(window, { webkit: { messageHandlers: { reminders: { postMessage } } } });
+        service = await openTab();
+        expect(await service.reminderSupport()).toBe('native');
+        expect(postMessage).not.toHaveBeenCalled();
+        expect(await service.turnRemindersOn('ann', [])).toBe('on');
+        expect(service.reminderState()).toMatchObject({ showDetails: false, selected: [] });
+        service.selectReminderItems(['a']);
+        service.setReminderDetails(true);
+        const now = Math.floor(Date.now() / 1000);
+        const times = Array.from({ length: 70 }, (_, i) => now + (i + 1) * 300);
+        await service.syncReminders({
+            ...from(times, 'ann'),
+            schedule: () => ({ times, details: { [times[0]]: 'A 2 mg' } }),
+        });
+        const scheduled = postMessage.mock.calls[1][0] as { entries: { at: number; body: string }[] };
+        expect(scheduled.entries).toHaveLength(64);
+        expect(scheduled.entries[0]).toEqual({ at: times[0], body: 'A 2 mg' });
+        expect(scheduled.entries.at(-1)?.body).toBe(words.end);
+        await service.endOthersReminders('bea');
+        expect(postMessage).toHaveBeenLastCalledWith({ action: 'clear' });
+        expect(service.reminderState()).toMatchObject({ on: false, showDetails: false });
+        expect(asked).toBe(0);
+        expect(sent).toEqual([]);
+    });
+
+    it('leaves reminders off when the system refuses permission', async () => {
+        const invoke = vi.fn(async () => 'blocked');
+        Object.assign(window, { __TAURI__: { core: { invoke } } });
+        service = await openTab();
+        expect(await service.turnRemindersOn('local', [])).toBe('blocked');
+        expect(invoke).toHaveBeenCalledWith('desktop_reminders', { request: { action: 'request' } });
+        expect(service.reminderState().on).toBe(false);
+        expect(made).toBe(0);
+    });
+});
 /** Until `open()` is called, the server keeps its answer back. */
 const holdAnswer = () => {
     let open!: () => void;
@@ -127,8 +170,22 @@ describe('keeping the server in step', () => {
             ['PUT', [300, 600]],
             ['PUT', [600]],
         ]);
-        expect(Object.keys(sent[0].body).sort()).toEqual(['endpoint', 'key', 'times']);
+        expect(Object.keys(sent[0].body).sort()).toEqual(['endpoint', 'key', 'keys', 'times']);
         expect(sent[0].body.key).toBe(sent[1].body.key);
+    });
+
+    it('refreshes the local text when only the amount changes, without sending it', async () => {
+        await service.turnRemindersOn('local', ['daily']);
+        service.setReminderDetails(true);
+        for (const label of ['A 1 mg', 'A 2 mg']) {
+            await service.syncReminders({
+                ...from([300]),
+                schedule: () => ({ times: [300], details: { 300: label } }),
+            });
+            expect(kept.at(-1).details[300]).toBe(label);
+        }
+        expect(sent).toHaveLength(1);
+        expect(JSON.stringify(sent)).not.toContain('mg');
     });
 
     it('stays off when the person says no', async () => {

@@ -1,9 +1,8 @@
 // Dose reminders by Web Push. A device that switches them on sends its push
-// address and the times to be reminded at, under a random key of its own, and
-// nothing else: no account, and no word of what the reminders are for. The
-// push carries no payload either: the push service learns when something was
-// sent and by which site, but not what it says; the service worker
-// (public/reminders-sw.js) words the notification from text kept on the device.
+// subscription and the times to be reminded at under a random device key.
+// The encrypted payload is only the due time. The service worker looks up the
+// matching text locally, even when a push arrives late or out of order.
+import { encryptNotification, type PushSubscription } from '@block65/webcrypto-web-push';
 import { importJWK, jwtVerify, SignJWT } from 'jose';
 import type { Env } from './env';
 import type { RequestContext } from './worker';
@@ -153,7 +152,7 @@ const isDeviceKey = (value: unknown): value is string => {
 
 /**
  * GET    /api/reminders  the key a browser subscribes with, or null: not set up here.
- * PUT    /api/reminders  { key, endpoint, times } replaces what the device sent before.
+ * PUT    /api/reminders  { key, endpoint, keys?, times } replaces what the device sent before.
  * DELETE /api/reminders  { key } forgets the device.
  */
 export async function handleReminders(ctx: RequestContext): Promise<Response | null> {
@@ -189,6 +188,19 @@ export async function handleReminders(ctx: RequestContext): Promise<Response | n
     if (!identity) return jsonError('NOT_CONFIGURED', 'Reminders are not set up on this server', 503);
     const endpoint = pushEndpoint(body.value.endpoint);
     if (!endpoint) return jsonError('INVALID_REQUEST', 'Unknown push service', 400);
+    let pushKeys: string | null = null;
+    if (body.value.keys !== undefined) {
+        const { p256dh, auth } = (body.value.keys ?? {}) as Partial<PushSubscription['keys']>;
+        if (
+            typeof p256dh !== 'string' ||
+            !/^B[A-Za-z0-9_-]{86}$/.test(p256dh) ||
+            typeof auth !== 'string' ||
+            !/^[A-Za-z0-9_-]{22}$/.test(auth)
+        ) {
+            return jsonError('INVALID_REQUEST', 'Invalid push subscription', 400);
+        }
+        pushKeys = JSON.stringify({ p256dh, auth });
+    }
     const times = parseTimes(body.value.times, nowSeconds());
     if (!times) return jsonError('INVALID_REQUEST', 'Invalid times', 400);
     if (times.length === 0) {
@@ -209,21 +221,38 @@ export async function handleReminders(ctx: RequestContext): Promise<Response | n
         env.DB.prepare('DELETE FROM reminder_devices WHERE endpoint = ? AND id != ?').bind(endpoint, id),
         env.DB.prepare(
             env.DB.dialect === 'mysql'
-                ? 'REPLACE INTO reminder_devices (id, endpoint, times, next_at) VALUES (?, ?, ?, ?)'
-                : `INSERT INTO reminder_devices (id, endpoint, times, next_at) VALUES (?, ?, ?, ?)
-             ON CONFLICT(id) DO UPDATE SET endpoint = excluded.endpoint, times = excluded.times, next_at = excluded.next_at`,
-        ).bind(id, endpoint, JSON.stringify(times), times[0]),
+                ? 'REPLACE INTO reminder_devices (id, endpoint, times, next_at, push_keys) VALUES (?, ?, ?, ?, ?)'
+                : `INSERT INTO reminder_devices (id, endpoint, times, next_at, push_keys) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET endpoint = excluded.endpoint, times = excluded.times,
+                   next_at = excluded.next_at, push_keys = excluded.push_keys`,
+        ).bind(id, endpoint, JSON.stringify(times), times[0], pushKeys),
     ]);
     return withSecurityHeaders(json({ ok: true }));
 }
 
 type PushResult = 'sent' | 'gone' | 'retry' | 'refused';
 
-async function push(endpoint: string, authorization: string): Promise<PushResult> {
+async function push(endpoint: string, authorization: string, keys: string | null, at: number): Promise<PushResult> {
+    const headers: Record<string, string> = { Authorization: authorization, TTL: String(PUSH_TTL_S), Urgency: 'high' };
+    let body: Uint8Array<ArrayBuffer> | undefined;
+    if (keys) {
+        try {
+            body = await encryptNotification(
+                { endpoint, keys: JSON.parse(keys), expirationTime: null },
+                new TextEncoder().encode(String(at)),
+                { pad: false },
+            );
+        } catch {
+            return 'gone';
+        }
+        headers['Content-Encoding'] = 'aes128gcm';
+        headers['Content-Type'] = 'application/octet-stream';
+    }
     try {
         const response = await fetch(endpoint, {
             method: 'POST',
-            headers: { Authorization: authorization, TTL: String(PUSH_TTL_S), Urgency: 'high' },
+            headers,
+            body,
             redirect: 'manual',
             signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
         });
@@ -273,7 +302,7 @@ export async function sendDueReminders(env: Env, now = nowSeconds()): Promise<vo
             .sign(identity.signingKey);
         return `vapid t=${token}, k=${identity.publicKey}`;
     };
-    const remind = async (endpoint: string): Promise<PushResult> => {
+    const remind = async (endpoint: string, keys: string | null, at: number): Promise<PushResult> => {
         const { origin } = new URL(endpoint);
         // A service that is down may cost the others no more than one connection
         // kept for it all run long. Measured in time and not in failures, or a
@@ -283,7 +312,7 @@ export async function sendDueReminders(env: Env, now = nowSeconds()): Promise<vo
         signed.set(origin, authorization);
         const header = await authorization;
         const started = Date.now();
-        const result = await push(endpoint, header);
+        const result = await push(endpoint, header, keys, at);
         if (result === 'retry') lost.set(origin, (lost.get(origin) ?? 0) + Date.now() - started);
         return result;
     };
@@ -301,18 +330,19 @@ async function sendBatch(
     env: Env,
     now: number,
     nextRun: number,
-    remind: (endpoint: string) => Promise<PushResult>,
+    remind: (endpoint: string, keys: string | null, at: number) => Promise<PushResult>,
     tally: Record<PushResult | 'late', number>,
 ): Promise<boolean> {
     interface Row {
         id: string;
         endpoint: string;
+        push_keys: string | null;
         times: string;
     }
     const due =
         (
             await env.DB.prepare(
-                'SELECT id, endpoint, times FROM reminder_devices WHERE next_at <= ? ORDER BY next_at LIMIT ?',
+                'SELECT id, endpoint, push_keys, times FROM reminder_devices WHERE next_at <= ? ORDER BY next_at LIMIT ?',
             )
                 .bind(now, BATCH)
                 .all<Row>()
@@ -358,7 +388,7 @@ async function sendBatch(
     const after = late.filter(c => c.left.length === 0).map(drop);
     const sendNext = async () => {
         for (let c = inTime.shift(); c; c = inTime.shift()) {
-            const result = await remind(c.row.endpoint);
+            const result = await remind(c.row.endpoint, c.row.push_keys, c.latest);
             tally[result] += 1;
             if (result === 'retry') after.push(putBack(c));
             else if (result === 'gone' || c.left.length === 0) after.push(drop(c));

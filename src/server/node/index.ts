@@ -10,7 +10,7 @@ import { assetLinks, mobileOrigin } from '../webauthn';
 import { REMINDER_CRON } from '../reminders';
 import { createDatabase } from './mysql';
 import { localAvatars } from './avatars';
-import { loadServiceKeys } from './serviceKeys';
+import { loadReminderKeys, loadServiceKeys } from './serviceKeys';
 
 // 内嵌的网页只读，配置和上传文件始终放在真实的程序目录。
 if (isSea()) {
@@ -19,6 +19,7 @@ if (isSea()) {
 }
 const config = process.env;
 const dataDir = config.PERSIST_DIR ?? './data';
+loadReminderKeys(config, dataDir);
 if (isSea()) await loadServiceKeys(config, dataDir);
 const pool = mysql.createPool({
     host: config.MYSQL_HOST ?? '127.0.0.1',

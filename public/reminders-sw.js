@@ -1,9 +1,8 @@
 // The service worker's part of dose reminders, loaded by the generated sw.js
-// (importScripts in vite.config.ts). A push arrives empty; the words were left
-// in this browser's cache by src/services/reminders.ts, in the reader's
-// language, and never pass through the server or the push service.
+// (importScripts in vite.config.ts). Only the time arrives over Web Push.
+// Optional dose details come from this device, matched by that exact time.
 
-const REMINDER_FALLBACK = { title: 'Reminder', body: 'You have something scheduled in your plan', lang: 'en' };
+const REMINDER_FALLBACK = { title: 'Dose reminder', body: 'Check your plan and dose log', lang: 'en' };
 
 const reminderText = async () => {
     try {
@@ -18,9 +17,11 @@ const reminderText = async () => {
 self.addEventListener('push', event => {
     event.waitUntil(
         reminderText().then(text => {
-            const isLast = text.end && text.lastAt && Date.now() / 1000 >= text.lastAt;
+            const at = event.data ? Number(event.data.text()) : undefined;
+            const detail = text.details?.[at];
+            const isLast = text.end && text.lastAt && (at ?? Date.now() / 1000) >= text.lastAt;
             return self.registration.showNotification(text.title, {
-                body: isLast ? text.end : text.body,
+                body: isLast ? [detail, text.end].filter(Boolean).join('\n') : detail ?? text.body,
                 lang: text.lang,
                 icon: '/pwa-192x192.png',
                 // One reminder on screen at a time; a new one still makes itself known.

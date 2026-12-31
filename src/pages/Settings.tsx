@@ -8,6 +8,8 @@ import { usePixelCats, CatStyle } from '../contexts/PixelCatContext';
 import { useChristmas } from '../lib/season';
 import { latestUpdate } from '../data/updates';
 import Switch from '../components/Switch';
+import ReminderSection from '../components/ReminderSection';
+import type { PlanItem } from '../utils/plan';
 import { settingsSection, rowBleed } from '../components/SettingsListItem';
 import PageHeader, { PAGE_COLUMN } from '../components/PageHeader';
 import Tabs, { useSwitchAnimation } from '../components/Tabs';
@@ -64,6 +66,8 @@ interface SettingsProps {
     onNavigateToAdmin: () => void;
     onNavigateToSupplies: () => void;
     supplyCount: number;
+    plan: PlanItem[];
+    onNavigateToPlan: () => void;
     onNavigateToYearReview: () => void;
     /** The account, the first row of Settings as in Oyama Journal: who is
      *  signed in and how sync stands, or what an account is for. */
@@ -205,6 +209,8 @@ const Settings: React.FC<SettingsProps> = ({
     onNavigateToAdmin,
     onNavigateToSupplies,
     supplyCount,
+    plan,
+    onNavigateToPlan,
     onNavigateToYearReview,
     onNavigateToAccount,
     accountHint,
@@ -264,7 +270,7 @@ const Settings: React.FC<SettingsProps> = ({
             id: 'general',
             label: t('settings.group.general'),
             Icon: Sliders,
-            hint: [t('status.weight'), t('settings.theme'), t('settings.prediction')].join(t('list.sep')),
+            hint: [t('status.weight'), t('reminder.title'), t('settings.theme')].join(t('list.sep')),
         },
         {
             id: 'data',
@@ -346,6 +352,17 @@ const Settings: React.FC<SettingsProps> = ({
                     }
                     onClick={() => navTo(onNavigateToPKParams, 'general')}
                 />
+            </div>
+
+            <SectionHeading title={t('plan.title')} />
+            <div>
+                <div className={section}>
+                    <NavRow
+                        label={t(plan.length ? 'reminder.manage' : 'plan.add')}
+                        onClick={() => navTo(onNavigateToPlan, 'general')}
+                    />
+                </div>
+                <ReminderSection plan={plan} />
             </div>
 
             {/* What's left on hand. */}

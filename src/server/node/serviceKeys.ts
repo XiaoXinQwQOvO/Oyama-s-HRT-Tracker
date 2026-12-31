@@ -19,13 +19,18 @@ function pushKeys(): string {
     return `VAPID_PUBLIC_KEY=${point.toString('base64url')}\nVAPID_PRIVATE_KEY=${d}\n`;
 }
 
-export async function loadServiceKeys(config: NodeJS.ProcessEnv, dataDir: string) {
-    if (config.REMINDERS_ENABLED === '1' && !config.VAPID_PUBLIC_KEY && !config.VAPID_PRIVATE_KEY) {
+export function loadReminderKeys(config: NodeJS.ProcessEnv, dataDir: string) {
+    if (config.REMINDERS_ENABLED === '0') {
+        delete config.VAPID_PUBLIC_KEY;
+        delete config.VAPID_PRIVATE_KEY;
+    } else if (!config.VAPID_PUBLIC_KEY && !config.VAPID_PRIVATE_KEY) {
         const keys = parseEnv(storedKey(join(dataDir, 'reminders', 'vapid-keys'), pushKeys));
         config.VAPID_PUBLIC_KEY = keys.VAPID_PUBLIC_KEY;
         config.VAPID_PRIVATE_KEY = keys.VAPID_PRIVATE_KEY;
     }
+}
 
+export async function loadServiceKeys(config: NodeJS.ProcessEnv, dataDir: string) {
     if (config.HRT_RAW_ENABLED !== '1' && config.HRT_F2F_ESCROW !== '1') return;
     const { readServiceToken, startFromEnv } = await import('../../../hrt-server/server.mjs');
     config.HRT_SERVICE_TOKEN = readServiceToken(config.HRT_SERVICE_TOKEN_FILE!);

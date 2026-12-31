@@ -15,6 +15,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=8787 \
+    REMINDERS_ENABLED=1 \
     PERSIST_DIR=/data \
     D1_DATABASE_NAME=hrt-tracker-prod
 

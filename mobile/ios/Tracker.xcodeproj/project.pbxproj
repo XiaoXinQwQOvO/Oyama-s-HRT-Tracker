@@ -18,7 +18,7 @@
         };
         AA0000000000000000000002 = {
             isa = PBXGroup;
-            children = (AA0000000000000000000005, AA0000000000000000000006, AA0000000000000000000007, AA0000000000000000000003);
+            children = (AA0000000000000000000005, AA0000000000000000000014, AA0000000000000000000006, AA0000000000000000000007, AA0000000000000000000003);
             sourceTree = "<group>";
         };
         AA0000000000000000000003 = {
@@ -42,7 +42,9 @@
         AA0000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>";};
         AA0000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
         AA0000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Tracker.app; sourceTree = BUILT_PRODUCTS_DIR;};
-        AA0000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA000000000000000000000C); runOnlyForDeploymentPostprocessing = 0;};
+        AA0000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = apple_reminders.m; sourceTree = "<group>";};
+        AA0000000000000000000015 = {isa = PBXBuildFile; fileRef = AA0000000000000000000014;};
+        AA0000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA000000000000000000000C, AA0000000000000000000015); runOnlyForDeploymentPostprocessing = 0;};
         AA000000000000000000000A = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
         AA000000000000000000000B = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA000000000000000000000D, AA000000000000000000000E); runOnlyForDeploymentPostprocessing = 0;};
         AA000000000000000000000C = {isa = PBXBuildFile; fileRef = AA0000000000000000000005;};
@@ -71,7 +73,7 @@
                 PRODUCT_BUNDLE_IDENTIFIER = quest.mtf.hrt;
                 INFOPLIST_FILE = Info.plist;
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-                OTHER_LDFLAGS = ("-framework", UIKit, "-framework", WebKit, "-framework", AuthenticationServices, "-framework", QuartzCore);
+                OTHER_LDFLAGS = ("-framework", UIKit, "-framework", WebKit, "-framework", AuthenticationServices, "-framework", QuartzCore, "-framework", UserNotifications);
             };
         };
     };

@@ -178,7 +178,8 @@ const Home: React.FC<HomeProps> = ({
     // evening's in both.
     const reminders = useReminderState();
     const dayTurnOf = (item: PlanItem): number => {
-        const clock = reminders.on ? reminders.clocks[item.id] : undefined;
+        const enabled = reminders.on && (reminders.selected === null || reminders.selected.includes(item.id));
+        const clock = enabled ? reminders.clocks[item.id] : undefined;
         return clock === undefined ? 0 : dayTurnH(item, clock);
     };
 

@@ -123,12 +123,13 @@ export function productNames(route: Route, ester: Ester, t: T): string {
 export function regimenLabel(
     r: { route: Route; ester: Ester; doseMG: number; extras: Partial<Record<ExtraKey, number>>; customName?: string },
     t: T,
+    amount: (value: number) => string = trimNum,
 ): string {
     const route = inPhrase(t(`regimen.route.${r.route}`));
     const rate = r.extras[ExtraKey.releaseRateUGPerDay];
     if (r.route === Route.patchApply && rate)
-        return `${glue(esterName(r.ester, t, r.customName), route)} ${trimNum(rate)} µg${t('regimen.per_day')}`;
-    return `${esterName(r.ester, t, r.customName)} ${trimNum(r.doseMG)} mg ${route}`;
+        return `${glue(esterName(r.ester, t, r.customName), route)} ${amount(rate)} µg${t('regimen.per_day')}`;
+    return `${esterName(r.ester, t, r.customName)} ${amount(r.doseMG)} mg ${route}`;
 }
 
 /** "戊酸雌二醇 肌注": a supply is a drug and a form, not a dose. */

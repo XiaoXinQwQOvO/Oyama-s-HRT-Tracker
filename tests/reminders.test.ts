@@ -44,7 +44,7 @@ const push = (answer: Answer | ((url: string) => Answer)) =>
     });
 /** Devices put straight into the table, for more of them than one caller may add. */
 const crowd = (count: number, address: string, times: number[]) => {
-    const add = db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?)');
+    const add = db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?, NULL)');
     for (let i = 0; i < count; i++) add.run(`${address}${i}`, `${address}${i}`, JSON.stringify(times), times[0]);
 };
 const claimsOf = (init: RequestInit) => {
@@ -91,7 +91,7 @@ describe.skipIf(!hasSqlite)('dose reminders on the server', () => {
         const sent = { key: KEY_A, endpoint: FCM, times: [at(3), at(1), at(1)], drug: 'EV', user: 'someone' };
         expect((await call('PUT', sent)).status).toBe(200);
         const [row] = rows();
-        expect(Object.keys(row).sort()).toEqual(['endpoint', 'id', 'next_at', 'times']);
+        expect(Object.keys(row).sort()).toEqual(['endpoint', 'id', 'next_at', 'push_keys', 'times']);
         expect(row).toMatchObject({ endpoint: FCM, times: [at(1), at(3)], next_at: at(1) });
         expect(JSON.stringify(row)).not.toContain(KEY_A);
         expect(JSON.stringify(row)).not.toMatch(/EV|someone/);
@@ -210,6 +210,18 @@ describe.skipIf(!hasSqlite)('dose reminders on the server', () => {
         env.VAPID_PRIVATE_KEY = working;
         await sendDueReminders(env, at(3));
         expect(fetched).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the scheduled time encrypted to subscriptions with browser keys', async () => {
+        const fetched = push(201);
+        const keys = { p256dh: (await newKeys()).publicKey, auth: Buffer.alloc(16, 8).toString('base64url') };
+        const sent = { key: KEY_A, endpoint: FCM, keys, times: [at(1), at(5)] };
+        expect((await call('PUT', sent)).status).toBe(200);
+        await sendDueReminders(env, at(2));
+        const [, init] = fetched.mock.calls[0] as [string, RequestInit];
+        expect(init.headers).toMatchObject({ 'Content-Encoding': 'aes128gcm' });
+        expect(init.body).toBeInstanceOf(Uint8Array);
+        expect(rows()).toMatchObject([{ times: [at(5)] }]);
     });
 
     it('sends an empty, signed push when one is due, once, and moves on', async () => {
@@ -348,7 +360,7 @@ describe.skipIf(!hasSqlite)('dose reminders on the server', () => {
         const fetched = push(201);
         crowd(3, FCM, [at(1), at(30)]);
         crowd(2, APPLE, [at(1)]);
-        db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?)').run('x', 'cut short', '[]', at(1));
+        db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?, NULL)').run('x', 'cut short', '[]', at(1));
         await sendDueReminders(env, at(14));
         expect(fetched).not.toHaveBeenCalled();
         expect(console.error).toHaveBeenCalledWith('5 reminders were over an hour late and were not sent');
@@ -439,7 +451,7 @@ describe.skipIf(!hasSqlite)('dose reminders on the server', () => {
 
     it('clears a row left empty by a run that was cut short', async () => {
         const fetched = push(201);
-        db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?)').run('x', FCM, '[]', at(1));
+        db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?, NULL)').run('x', FCM, '[]', at(1));
         await sendDueReminders(env, at(2));
         expect(rows()).toEqual([]);
         expect(fetched).not.toHaveBeenCalled();
@@ -448,7 +460,7 @@ describe.skipIf(!hasSqlite)('dose reminders on the server', () => {
     it('deletes a row after its last time even when its keys were taken away', async () => {
         crowd(1, FCM, [at(1), at(3)]);
         crowd(1, APPLE, [at(1), at(9)]);
-        db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?)').run('x', 'cut short', '[]', at(1));
+        db.prepare('INSERT INTO reminder_devices VALUES (?, ?, ?, ?, NULL)').run('x', 'cut short', '[]', at(1));
         delete env.VAPID_PUBLIC_KEY;
         delete env.VAPID_PRIVATE_KEY;
         await sendDueReminders(env, at(2));

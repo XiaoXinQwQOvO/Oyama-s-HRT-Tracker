@@ -5,6 +5,8 @@ import { MAX_TIMES_PER_DAY, type PlanItem, matchesItem, nextDoseDayH, planStatus
 const HOUR_MS = 3_600_000;
 const STEP_MS = REMINDER_STEP_S * 1000;
 const DAY_MIN = 24 * 60;
+const STEP_MIN = REMINDER_STEP_S / 60;
+export const reminderClock = (minute: number) => (Math.round(minute / STEP_MIN) * STEP_MIN) % DAY_MIN;
 /** When a drug has never been logged, as in the calendar file. */
 const FALLBACK_CLOCK = 9 * 60;
 
@@ -24,7 +26,7 @@ export function startingClock(item: PlanItem, events: DoseEvent[], nowMs: number
     );
     if (last === -Infinity) return FALLBACK_CLOCK;
     const d = new Date(last * HOUR_MS);
-    return (Math.round((d.getHours() * 60 + d.getMinutes()) / 5) * 5) % DAY_MIN;
+    return reminderClock(d.getHours() * 60 + d.getMinutes());
 }
 
 type Rhythm = Pick<PlanItem, 'everyDays' | 'timesPerDay'>;
@@ -113,7 +115,13 @@ function* itemTimes(item: PlanItem, events: DoseEvent[], clock: number, nowMs: n
  * order, from now to the horizon, and each item's next time even when it lies
  * past that. Doses due together are one reminder.
  */
-export function reminderTimes(plan: PlanItem[], events: DoseEvent[], clocks: ReminderClocks, nowMs: number): number[] {
+export function reminderTimes(
+    plan: PlanItem[],
+    events: DoseEvent[],
+    clocks: ReminderClocks,
+    nowMs: number,
+    due?: Map<number, PlanItem[]>,
+): number[] {
     const horizonMs = nowMs + REMINDER_HORIZON_S * 1000;
     const reachMs = nowMs + REMINDER_REACH_S * 1000;
     const next = new Set<number>();
@@ -127,6 +135,11 @@ export function reminderTimes(plan: PlanItem[], events: DoseEvent[], clocks: Rem
             const s = toStep(at) / 1000;
             if (s * 1000 <= nowMs) continue;
             (found ? later : next).add(s);
+            if (due) {
+                const items = due.get(s) ?? [];
+                if (!items.includes(item)) items.push(item);
+                due.set(s, items);
+            }
             found = true;
         }
     }

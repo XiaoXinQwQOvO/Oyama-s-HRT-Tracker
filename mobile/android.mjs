@@ -27,6 +27,7 @@ copyFileSync('mobile/android/build.gradle', join(work, 'build.gradle'));
 copyFileSync('mobile/android/AndroidManifest.xml', join(main, 'AndroidManifest.xml'));
 copyFileSync('public/pwa-192x192.png', join(main, 'res/mipmap-xxxhdpi/icon.png'));
 copyFileSync('mobile/android/SharedPicture.java', join(sources, 'SharedPicture.java'));
+copyFileSync('mobile/android/ReminderReceiver.java', join(sources, 'ReminderReceiver.java'));
 writeFileSync(join(sources, 'MainActivity.java'), readFileSync('mobile/android/MainActivity.java', 'utf8').replace('__ORIGIN__', origin));
 const statement = JSON.stringify([{
     relation: ['delegate_permission/common.get_login_creds'], target: { namespace: 'web', site: origin },

@@ -14,7 +14,9 @@ import {
 } from '../services/reminders';
 import { loadJSONFromStorage, modeKeyFor, readPlanFromStorage } from '../utils/backupState';
 import type { PlanItem } from '../utils/plan';
+import { regimenLabel } from '../utils/regimenText';
 import { reminderTimes, startingClock } from '../utils/reminderTimes';
+import { hasNativeReminders } from '../services/nativeReminders';
 import type { ModeKey } from '../utils/syncMerge';
 
 const SETTLE_MS = 1500;
@@ -45,7 +47,7 @@ export function useReminderSync({
     ready: boolean;
 }): void {
     const { t, lang } = useTranslation();
-    const { on, clocks, blocked, unsent } = useReminderState();
+    const { on, clocks, selected, showDetails, blocked, unsent } = useReminderState();
     const log = useRef(events);
     useEffect(() => {
         log.current = events;
@@ -55,11 +57,13 @@ export function useReminderSync({
     // A drug new to the plan starts at the time of day it was last taken.
     useEffect(() => {
         if (!on || !follows) return;
-        const fresh = plan.filter(item => clocks[item.id] === undefined);
+        const fresh = plan.filter(
+            item => (selected === null || selected.includes(item.id)) && clocks[item.id] === undefined,
+        );
         if (fresh.length === 0) return;
         const now = Date.now();
         setReminderClocks(Object.fromEntries(fresh.map(item => [item.id, startingClock(item, log.current, now)])));
-    }, [on, follows, plan, clocks]);
+    }, [on, follows, plan, clocks, selected]);
 
     useEffect(() => {
         // Switched off, there is no plan to wait for, only the server to tell.
@@ -68,7 +72,7 @@ export function useReminderSync({
         const source: ReminderSource = {
             owner,
             words: {
-                title: t('reminder.push_title'),
+                title: t('reminder.title'),
                 body: t('reminder.push_body'),
                 end: t('reminder.push_end'),
                 lang,
@@ -76,24 +80,35 @@ export function useReminderSync({
             // From storage, where every open tab saves its records. Each tab's
             // own copy lacks what was logged in another, and two tabs that send
             // different lists would go on replacing each other's.
-            times: () =>
-                reminderTimes(
-                    readPlanFromStorage(localStorage, owner, mode) ?? [],
+            schedule: () => {
+                const { clocks, selected, showDetails } = reminderState();
+                const saved = readPlanFromStorage(localStorage, owner, mode) ?? [];
+                const due = showDetails ? new Map<number, PlanItem[]>() : undefined;
+                const times = reminderTimes(
+                    selected === null ? saved : saved.filter(item => selected.includes(item.id)),
                     loadJSONFromStorage<DoseEvent[]>(localStorage, modeKeyFor(owner, mode, 'events'), []),
-                    reminderState().clocks,
+                    clocks,
                     Date.now(),
-                ),
+                    due,
+                );
+                const details = due && Object.fromEntries(
+                    times.map(at => [at, due.get(at)!.map(item => regimenLabel(item, t, String)).join('\n')]),
+                );
+                return { times, details };
+            },
             current: () => current,
         };
         const sync = () => void syncReminders(source);
         const flush = () => flushReminders(source);
         const onVisibility = () => (document.hidden ? flush() : sync());
-        const first = window.setTimeout(sync, SETTLE_MS);
+        const first = hasNativeReminders ? undefined : window.setTimeout(sync, SETTLE_MS);
+        if (hasNativeReminders) sync();
         const again = window.setInterval(sync, unsent ? RETRY_MS : REFRESH_MS);
         document.addEventListener('visibilitychange', onVisibility);
         // Closing a tab or leaving the page does not always hide it first.
         window.addEventListener('pagehide', flush);
         window.addEventListener('online', sync);
+        if (hasNativeReminders) window.addEventListener('focus', sync);
         return () => {
             current = false;
             window.clearTimeout(first);
@@ -101,6 +116,7 @@ export function useReminderSync({
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('pagehide', flush);
             window.removeEventListener('online', sync);
+            if (hasNativeReminders) window.removeEventListener('focus', sync);
         };
-    }, [follows, owner, mode, plan, events, on, clocks, blocked, unsent, t, lang]);
+    }, [follows, owner, mode, plan, events, on, clocks, selected, showDetails, blocked, unsent, t, lang]);
 }

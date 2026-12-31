@@ -2,11 +2,15 @@ package quest.mtf.hrt;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.Display;
 import android.view.WindowManager;
 import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import android.graphics.Color;
 import android.net.Uri;
@@ -23,10 +27,13 @@ import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Collections;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String HOME = "__ORIGIN__/";
-    private static final int PICK = 1, SAVE = 2;
+    private static final int PICK = 1, SAVE = 2, NOTIFICATIONS = 3;
+    private JavaScriptReplyProxy permissionReply;
     private WebView web;
     private FrameLayout frame;
     private volatile boolean systemDark;
@@ -99,11 +106,51 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Downloads(), "HrtDownloads");
         web.addJavascriptInterface(new Appearance(), "HrtAppearance");
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "HrtReminders", Collections.singleton(HOME.substring(0, HOME.length() - 1)),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame) handleReminders(message.getData(), reply);
+                });
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
         web.loadUrl(HOME);
+    }
+
+    private void handleReminders(String json, JavaScriptReplyProxy reply) {
+        try {
+            JSONObject request = new JSONObject(json);
+            switch (request.getString("action")) {
+                case "request":
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        permissionReply = reply;
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
+                        return;
+                    }
+                    reply.postMessage(ReminderReceiver.allowed(this) ? "ok" : "blocked");
+                    return;
+                case "clear":
+                    ReminderReceiver.clear(this);
+                    reply.postMessage("ok");
+                    return;
+                case "replace":
+                    reply.postMessage(ReminderReceiver.replace(this, request));
+                    return;
+            }
+        } catch (JSONException error) {
+            reply.postMessage("failed");
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NOTIFICATIONS && permissionReply != null) {
+            permissionReply.postMessage(ReminderReceiver.allowed(this) ? "ok" : "blocked");
+            permissionReply = null;
+        }
     }
 
     // 保持当前分辨率，优先使用这块屏幕支持的最高刷新率。

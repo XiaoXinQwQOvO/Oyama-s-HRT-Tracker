@@ -73,6 +73,14 @@ const nowS = () => Math.floor(Date.now() / 1000);
 const words = { title: 'お薬の通知', body: 'プランに予定があります', end: 'アプリを開いてください', lang: 'ja' };
 
 describe('what a reminder says', () => {
+    it('uses the original due time, never the nearest medication at delivery', async () => {
+        const { fire, shown } = worker({ ...words, details: { 300: 'A 2 mg\nB 5 mg', 600: 'C 1 mg' }, lastAt: 600 });
+        await fire('push', { data: { text: () => '300' } });
+        await fire('push', { data: { text: () => '450' } });
+        await fire('push', { data: { text: () => '600' } });
+        expect(shown.map(n => n.body)).toEqual(['A 2 mg\nB 5 mg', words.body, 'C 1 mg\n' + words.end]);
+    });
+
     it('uses the words kept on the device, since the push itself is empty', async () => {
         const { fire, shown } = worker({ ...words, lastAt: nowS() + 600 });
         await fire('push');

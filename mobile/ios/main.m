@@ -4,6 +4,26 @@
 @import AuthenticationServices;
 
 static NSString *const Home = @"__ORIGIN__/";
+extern void HRTAttachReminders(void);
+extern void HRTUpdateReminders(NSDictionary *request, void (^reply)(NSString *));
+
+@interface ReminderBridge : NSObject <WKScriptMessageHandlerWithReply>
+@end
+
+@implementation ReminderBridge
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message
+        replyHandler:(void (^)(id, NSString *))reply {
+    WKSecurityOrigin *origin = message.frameInfo.securityOrigin;
+    if (!message.frameInfo.isMainFrame || ![origin.protocol isEqualToString:@"https"] ||
+            ![origin.host isEqualToString:[NSURL URLWithString:Home].host]) {
+        reply(@"failed", nil);
+        return;
+    }
+    HRTUpdateReminders(message.body, ^(NSString *status) {
+        dispatch_async(dispatch_get_main_queue(), ^{ reply(status, nil); });
+    });
+}
+@end
 
 @interface FileExport : NSObject <WKScriptMessageHandler, UIDocumentPickerDelegate>
 @property(nonatomic, weak) UIViewController *host;
@@ -139,6 +159,8 @@ static NSString *const Home = @"__ORIGIN__/";
     self.darkPage = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
+    [configuration.userContentController addScriptMessageHandlerWithReply:[ReminderBridge new]
+        contentWorld:WKContentWorld.pageWorld name:@"reminders"];
     PageAppearance *appearance = [PageAppearance new];
     appearance.host = self;
     [configuration.userContentController addScriptMessageHandler:appearance name:@"appearance"];
@@ -246,6 +268,10 @@ static NSString *const Home = @"__ORIGIN__/";
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 @end
 @implementation AppDelegate
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    HRTAttachReminders();
+    return YES;
+}
 @end
 
 int main(int argc, char *argv[]) {

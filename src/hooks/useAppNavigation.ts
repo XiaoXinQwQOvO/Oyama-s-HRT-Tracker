@@ -126,6 +126,7 @@ const parentOf = (view: ViewKey): ViewKey | undefined => (view === 'admin' ? 'se
  * than the jump landing on Settings, a tab nobody tapped.
  */
 const ALSO_UNDER: Partial<Record<ViewKey, ViewKey>> = {
+    plan: 'settings',
     supplies: 'home',
     // The Overview has a way in too, in December and January.
     'year-review': 'home',

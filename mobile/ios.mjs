@@ -8,6 +8,7 @@ import { buildMobileWeb, origin, version, buildNumber, release } from './web.mjs
 const work = await buildMobileWeb('ios');
 const project = join(work, 'project');
 cpSync('mobile/ios', project, { recursive: true });
+copyFileSync('src-tauri/src/apple_reminders.m', join(project, 'apple_reminders.m'));
 const source = join(project, 'main.m');
 writeFileSync(source, readFileSync(source, 'utf8').replace('__ORIGIN__', origin));
 const archive = join(project, 'archive.sh');

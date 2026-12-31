@@ -91,13 +91,17 @@ beforeEach(async () => {
             (subscription = {
                 endpoint: 'https://fcm.googleapis.com/fcm/send/1',
                 options: {},
+                toJSON: () => ({}),
                 unsubscribe: async () => {
                     subscription = null;
                     return true;
                 },
             }),
     };
-    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager }) }, userAgent: '' });
+    vi.stubGlobal('navigator', {
+        serviceWorker: { getRegistration: async () => ({ pushManager, getNotifications: async () => [] }) },
+        userAgent: '',
+    });
     vi.stubGlobal('caches', { open: async () => ({ put: async () => {} }), delete: async () => true });
     vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
         if (!init?.method) {
@@ -164,7 +168,8 @@ const show = (plan: PlanItem[], events: DoseEvent[], more: Partial<Props> = {}) 
         root.render(createElement(Sync, { plan, events, owner, mode: 'transfem', ready: true, ...more })),
     );
 };
-const turnOn = (owner = 'local') => act(async () => void (await service.turnRemindersOn(owner)));
+// Existing subscriptions follow the entire plan until their first manual selection.
+const turnOn = (owner = 'local') => act(async () => void (await service.turnRemindersOn(owner, null)));
 const hide = () =>
     act(async () => {
         page.hidden = true;
@@ -173,6 +178,36 @@ const hide = () =>
 const methods = () => sent.map(s => s.method);
 
 describe('keeping the server in step with the plan', () => {
+    it('combines only selected medicines, keeps amounts local and drops logged doses', async () => {
+        const stored: { details?: Record<number, string> }[] = [];
+        vi.stubGlobal('caches', {
+            open: async () => ({ put: async (_path: string, value: Response) => stored.push(await value.json()) }),
+            delete: async () => true,
+        });
+        const other = { ...daily, id: 'b', ester: 'EV', doseMG: 0.125 } as PlanItem;
+        const plan = [daily, other, { ...daily, id: 'c', doseMG: 10 }];
+        await show(plan, []);
+        await act(async () => void (await service.turnRemindersOn('local', [])));
+        await act(async () => {
+            service.selectReminderItems(['a', 'b']);
+            service.setReminderDetails(true);
+        });
+        await pass(SETTLE_MS);
+        expect(stored.at(-1)?.details?.[TODAY_AT_9]).toMatch(/2 mg.*\n.*0\.125 mg/);
+        expect(stored.at(-1)?.details?.[TODAY_AT_9]).not.toContain('10 mg');
+        expect(JSON.stringify(sent)).not.toContain('mg');
+        await show(plan, [dose(Date.now() - 60_000)]);
+        await pass(SETTLE_MS);
+        expect(stored.at(-1)?.details?.[TODAY_AT_9]).toContain('0.125 mg');
+        expect(stored.at(-1)?.details?.[TODAY_AT_9]).not.toContain('2 mg');
+        await act(async () => service.setReminderDetails(false));
+        await pass(SETTLE_MS);
+        expect(stored.at(-1)?.details).toBeUndefined();
+        await act(async () => service.selectReminderItems([]));
+        await pass(SETTLE_MS);
+        expect(methods().at(-1)).toBe('DELETE');
+    });
+
     it('sends the times once on, follows a logged dose, and takes them back when off', async () => {
         await show([daily], []);
         await pass(5000);
@@ -313,7 +348,7 @@ describe('two tabs', () => {
         await other.syncReminders({
             owner: 'local',
             words: { title: 'T', body: 'B', end: 'E', lang: 'en' },
-            times: () => reminderTimes([daily], events, { a: 540 }, Date.now()),
+            schedule: () => ({ times: reminderTimes([daily], events, { a: 540 }, Date.now()) }),
             current: () => true,
         });
         expect(sent).toHaveLength(2);

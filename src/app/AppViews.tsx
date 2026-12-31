@@ -432,6 +432,8 @@ const AppViews = ({ shell }: { shell: AppShell }) => {
                                 onNavigateToAdmin={() => handleViewChange('admin')}
                                 onNavigateToSupplies={() => handleViewChange('supplies')}
                                 supplyCount={supplies.length}
+                                plan={plan}
+                                onNavigateToPlan={() => handleViewChange('plan')}
                                 onNavigateToYearReview={() => handleViewChange('year-review')}
                                 onNavigateToAccount={() => handleViewChange('account')}
                                 accountHint={

@@ -14,7 +14,6 @@ import CustomSelect from '../components/CustomSelect';
 import ChipChoice from '../components/ChipChoice';
 import Doodle from '../components/Doodle';
 import PlanWizard from '../components/PlanWizard';
-import ReminderSection from '../components/ReminderSection';
 import { SettingsListItem, settingsSection } from '../components/SettingsListItem';
 import { planToCalendar } from '../utils/planCalendar';
 import type { DoseEvent } from '../domain';
@@ -264,7 +263,7 @@ const Plan: React.FC<PlanProps> = ({ onBack, plan, onSave, onDelete, events }) =
                                     >
                                         <Doodle name={item.route} />
                                         <div className="flex-1 min-w-0">
-                                            <p className={`text-sm font-medium ${on}`}>{regimenLabel(item, t)}</p>
+                                            <p className={`text-sm font-medium ${on}`}>{regimenLabel(item, t, String)}</p>
                                             <p className={`text-xs mt-0.5 leading-relaxed ${muted}`}>
                                                 {asTitle(frequencyLabel(item, t))}
                                                 {item.route === Route.gel &&
@@ -327,7 +326,6 @@ const Plan: React.FC<PlanProps> = ({ onBack, plan, onSave, onDelete, events }) =
                     </div>
                 )}
 
-                <ReminderSection plan={plan} />
                 {plan.length > 0 && (
                     <div className={`${settingsSection} mt-8`}>
                         <SettingsListItem
